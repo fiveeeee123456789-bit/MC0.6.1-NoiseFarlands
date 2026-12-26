@@ -15,14 +15,14 @@ bool NetherReactor::use( Level* level, int64_t x, int64_t y, int64_t z, Player* 
 		for(int checkX = -1; checkX <= 1; ++checkX) {
 			for(int checkZ = -1; checkZ <= 1; ++checkZ) {
 				if(level->getTile(x + checkX, y + checkLevel  - 1, z + checkZ) != pattern.getTileAt(checkLevel, checkX + 1, checkZ + 1)) {
-					player->displayClientMessage("Not the correct pattern!");
+					player->displayClientMessage("摆放结构不正确！");
 					return false;
 				}
 			}
 		}
 	}
 	if(!canSpawnStartNetherReactor(level, x, y, z, player)) return false;
-	player->displayClientMessage("Active!");
+	player->displayClientMessage("已激活！");
 	NetherReactorTileEntity* reactor = static_cast<NetherReactorTileEntity*>(level->getTileEntity(x, y, z));
 	if (reactor != NULL) {
 		reactor->lightItUp(x, y, z);
@@ -51,13 +51,13 @@ int NetherReactor::getTexture( int face, int data ) {
 
 bool NetherReactor::canSpawnStartNetherReactor( Level* level, int64_t x, int64_t y, int64_t z, Player* player ) {
 	if(!allPlayersCloseToReactor(level, x, y, z)) {
-		player->displayClientMessage("All players need to be close to the reactor.");
+		player->displayClientMessage("所有玩家都需要靠近反应核。");
 		return false;
 	} else if(y > LEVEL_HEIGHT - 28) {
-		player->displayClientMessage("The nether reactor needs to be built lower down.");
+		player->displayClientMessage("下界反应核需要建在更低处。");
 		return false;
 	} else if(y < 2) {
-		player->displayClientMessage("The nether reactor needs to be built higher up.");
+		player->displayClientMessage("下界反应核需要建在更高处。");
 		return false;
 	}
 	return true;

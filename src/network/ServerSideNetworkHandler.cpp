@@ -157,7 +157,7 @@ void ServerSideNetworkHandler::onDisconnect(const RakNet::RakNetGUID& guid)
 		if (player->owner == guid)
 		{
 			std::string message = player->name;
-			message += " disconnected from the game";
+			message += " 离开了游戏";
 			displayGameMessage(message);
 
 			//RemoveEntityPacket packet(player->entityId);
@@ -274,7 +274,7 @@ void ServerSideNetworkHandler::onReady_ClientGeneration(const RakNet::RakNetGUID
 
 	level->addEntity(newPlayer);
 #ifndef STANDALONE_SERVER
-	minecraft->gui.addMessage(newPlayer->name + " joined the game");
+	minecraft->gui.addMessage(newPlayer->name + " 加入了游戏");
 #else
 	LOGW("%s joined the game\n", newPlayer->name.c_str());
 #endif

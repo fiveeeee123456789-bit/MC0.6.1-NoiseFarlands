@@ -1,3 +1,4 @@
+#include "../Font.h"
 #include "TextEditScreen.h"
 #include "../../../world/level/tile/entity/SignTileEntity.h"
 #include "../../../AppPlatform.h"
@@ -18,7 +19,7 @@ TextEditScreen::~TextEditScreen() {
 }
 void TextEditScreen::init() {
 	super::init();
-	minecraft->platform()->showKeyboard();
+	openInput();
 	isShowingKeyboard = true;
 	ImageDef def;
 	def.name = "gui/spritesheet.png";
@@ -42,9 +43,38 @@ bool TextEditScreen::handleBackEvent( bool isDown ) {
     sign->setChanged();
 	Packet* signUpdatePacket = sign->getUpdatePacket();
 	minecraft->raknetInstance->send(signUpdatePacket);
-	minecraft->platform()->hideKeyboard();
+	minecraft->platform()->hideTextInput();
 	minecraft->setScreen(NULL);
 	return true;
+}
+
+// 把系统输入框的内容写进当前行；超出告示牌宽度的部分按整字截掉
+void TextEditScreen::syncLine() {
+	std::string in = minecraft->platform()->getTextInput();
+	std::string fit;
+	for (size_t i = 0; i < in.size(); ) {
+		size_t start = i;
+		Font::nextCodepoint(in, i);
+		std::string next = fit + in.substr(start, i - start);
+		if (minecraft->font->width(next) > 90) break;
+		fit = next;
+	}
+	sign->messages[line] = fit;
+}
+
+void TextEditScreen::openInput() {
+	minecraft->platform()->showTextInput(sign->messages[line]);
+}
+
+void TextEditScreen::removed() {
+	minecraft->platform()->hideTextInput();
+}
+
+void TextEditScreen::mouseClicked(int x, int y, int buttonNum) {
+	if (x < btnClose.x || y > btnClose.y + btnClose.height)
+		openInput();   // 点屏幕重新弹出键盘
+	else
+		super::mouseClicked(x, y, buttonNum);
 }
 
 void TextEditScreen::render( int xm, int ym, float a ) {
@@ -78,6 +108,7 @@ void TextEditScreen::render( int xm, int ym, float a ) {
 	t.vertexUV(-32, 0 + 32, 0.0f, minUV[0], maxUV[1]);
 	t.draw();
 	
+	syncLine();
 	sign->selectedLine = line;
 	float textScale = 8.0f / 11.0f;
 	
@@ -86,7 +117,7 @@ void TextEditScreen::render( int xm, int ym, float a ) {
 	for(int i = 0; i < 4; ++i) {
 		//drawCenteredString(font, sign->messages[a], 32.0f, 10 * a, 0xFF000000);
 		std::string msg = sign->messages[i];
-		if (i == sign->selectedLine && msg.length() < 14) {
+		if (i == sign->selectedLine && font->width(msg) < 70) {
 			std::string s = "> " + msg + " <";
 			font->draw(s, -(float)font->width(s) / 2.0f, 10.0f * i, 0xFF000000, false);
 		} else {
@@ -115,29 +146,16 @@ void TextEditScreen::tick() {
 }
 
 void TextEditScreen::keyPressed( int eventKey ) {
-	LOGW("Key pressed! [%d]", eventKey);
-	if(eventKey == Keyboard::KEY_BACKSPACE) {
-		if(sign->messages[line].length() > 0) {
-			sign->messages[line].erase(sign->messages[line].size() - 1, 1);
-		} else {
-            line--;
-            if(line < 0) {
-                line = 3;
-            }
-        }
-	} else if(eventKey == Keyboard::KEY_RETURN)  {
+	if (eventKey == Keyboard::KEY_RETURN) {
+		syncLine();
 		line = (line + 1) % 4;
-	} else {
+		openInput();
+	} else if (eventKey != Keyboard::KEY_BACKSPACE) {
 		super::keyPressed(eventKey);
 	}
 }
 
 void TextEditScreen::charPressed( char inputChar ) {
-	std::string fullstring = sign->messages[line] + inputChar;
-	if(fullstring.length() < 16) {
-		sign->messages[line] = fullstring;
-		//LOGW("Line text updated: %s\n", fullstring.c_str());
-	}
 }
 
 void TextEditScreen::buttonClicked( Button* button ) {

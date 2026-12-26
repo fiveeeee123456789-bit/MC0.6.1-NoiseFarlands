@@ -91,15 +91,7 @@ void renderCursor(float x, float y, Minecraft* minecraft) {
 
 /*private*/
 void GameRenderer::setupCamera(float a, int eye) {
-    float progress = mc->options.getProgressValue(OPTIONS_VIEW_DISTANCE);
-int viewDist = (int)(progress * 3.0f + 0.5f);
-if (viewDist < 0) viewDist = 0;
-if (viewDist > 3) viewDist = 3;
-renderDistance = (float)(16 * 16 >> viewDist);
-#if defined(ANDROID)
-    if (mc->isPowerVR() && mc->options.getIntValue(OPTIONS_VIEW_DISTANCE) <= 2)
-		renderDistance *= 0.8f;
-#endif
+    renderDistance = (float)(mc->options.getIntValue(OPTIONS_VIEW_DISTANCE) * 16);
 
 	glMatrixMode(GL_PROJECTION);
     glLoadIdentity2();
@@ -109,9 +101,9 @@ renderDistance = (float)(16 * 16 >> viewDist);
     if (zoom != 1) {
         glTranslatef2((float) zoom_x, (float) -zoom_y, 0);
 		glScalef2(zoom, zoom, 1);
-        gluPerspective(_setupCameraFov = getFov(a, true), mc->width / (float) mc->height, 0.05f, renderDistance);
+        gluPerspective(_setupCameraFov = getFov(a, true), mc->width / (float) mc->height, 0.05f, renderDistance + 16.0f);
     } else {
-        gluPerspective(_setupCameraFov = getFov(a, true), mc->width / (float) mc->height, 0.05f, renderDistance);
+        gluPerspective(_setupCameraFov = getFov(a, true), mc->width / (float) mc->height, 0.05f, renderDistance + 16.0f);
     }
 
     glMatrixMode(GL_MODELVIEW);
@@ -750,7 +742,7 @@ void GameRenderer::tick(int nTick, int maxTick) {
 											Mth::floor(mc->cameraTargetPlayer->y),
 											Mth::floor(mc->cameraTargetPlayer->z));
 
-	float whiteness = (3 - mc->options.getIntValue(OPTIONS_VIEW_DISTANCE)) / 3.0f;
+	float whiteness = 1.0f;
     float fogBrT = brr * (1 - whiteness) + whiteness;
     fogBr += (fogBrT - fogBr) * 0.1f;
 
@@ -765,7 +757,7 @@ void GameRenderer::setupClearColor(float a) {
     Level* level = mc->level;
     Mob* player = mc->cameraTargetPlayer;
 
-    float whiteness = 1.0f / (4 - mc->options.getIntValue(OPTIONS_VIEW_DISTANCE));
+    float whiteness = 0.25f;
     whiteness = 1 - (float) pow(whiteness, 0.25f);
 
     Vec3 skyColor = level->getSkyColor(mc->cameraTargetPlayer, a);
@@ -870,7 +862,7 @@ void GameRenderer::renderItemInHand(float a, int eye) {
 			if (fov != _setupCameraFov) {
 				glMatrixMode(GL_PROJECTION);
 				glLoadIdentity();
-				gluPerspective(fov, mc->width / (float) mc->height, 0.05f, renderDistance);
+				gluPerspective(fov, mc->width / (float) mc->height, 0.05f, renderDistance + 16.0f);
 				glMatrixMode(GL_MODELVIEW);
 			}
             itemInHandRenderer->render(a);

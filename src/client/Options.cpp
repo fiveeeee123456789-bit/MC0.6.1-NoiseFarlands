@@ -56,7 +56,7 @@ OptionFloat soundVolume("sound", 1.f, SOUND_MIN_VALUE, SOUND_MAX_VALUE);
 OptionFloat sensitivityOpt("sensitivity", 0.5f, SENSITIVITY_MIN_VALUE, SENSITIVITY_MAX_VALUE);
 
 OptionBool invertYMouse("invertMouse", false);
-OptionFloat viewDistance("renderDistance", 2.0f, 0.0f, 3.0f);
+OptionInt viewDistance("renderChunks", 8, 2, 32);   // 单位：区块
 
 OptionBool anaglyph3d("anaglyph3d", false);
 OptionBool limitFramerate("limitFramerate", false);

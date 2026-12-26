@@ -271,7 +271,7 @@ void NinecraftApp::restartServer() {
 
 	raknetInstance->resetIsBroken();
 #ifndef STANDALONE_SERVER
-    gui.addMessage("This server has restarted!");
+    gui.addMessage("服务器已重启！");
 #endif
     hostMultiplayer();
     if (netCallback) netCallback->levelGenerated(level);

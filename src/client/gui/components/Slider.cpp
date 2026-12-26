@@ -2,93 +2,99 @@
 #include "../../Minecraft.h"
 #include "../../renderer/Textures.h"
 #include "../Screen.h"
+#include "../Font.h"
 #include "../../../locale/I18n.h"
 #include "../../../util/Mth.h"
-#include <algorithm>
-#include <assert.h>
+#include <cstdio>
 
-Slider::Slider(OptionId optId) : m_mouseDownOnElement(false), m_optId(optId), m_numSteps(0) {}
+Slider::Slider(OptionId optId) : m_optId(optId), m_mouseDownOnElement(false), m_percentage(0), m_numSteps(0) {}
+
+void Slider::update(Minecraft* minecraft) {
+	if (!m_mouseDownOnElement || !minecraft->screen) return;
+	int xm = Mouse::getX(), ym = Mouse::getY();
+	minecraft->screen->toGUICoordinate(xm, ym);
+	m_percentage = Mth::clamp(float(xm - trackStart()) / float(trackWidth()), 0.0f, 1.0f);
+}
 
 void Slider::render( Minecraft* minecraft, int xm, int ym ) {
-	int xSliderStart = x + 5;
-	int xSliderEnd = x + width - 5;
-	int ySliderStart = y + 6;
-	int ySliderEnd = y + 9;
-	int handleSizeX = 9;
-	int handleSizeY = 15;
-	int barWidth = xSliderEnd - xSliderStart;
-	//fill(x, y + 8, x + (int)(width * percentage), y + height, 0xffff00ff);
-	fill(xSliderStart, ySliderStart, xSliderEnd, ySliderEnd, 0xff606060);
+	update(minecraft);
+	int left = trackStart(), w = trackWidth();
+	int knob = left + (int)(m_percentage * w);
+	fill(left, y + 6, left + w, y + 9, 0xff606060);
+	fill(left, y + 6, knob, y + 9, 0xff55aa55);   // 已选部分
 
-	if (m_numSteps > 2) {
-		int stepDistance = barWidth / (m_numSteps-1);
-		for(int a = 0; a < m_numSteps; ++a) {
-			int renderSliderStepPosX = xSliderStart + a * stepDistance + 1;
-			fill(renderSliderStepPosX - 1, ySliderStart - 2, renderSliderStepPosX + 1, ySliderEnd + 2, 0xff606060);
+	if (m_numSteps > 2 && m_numSteps <= 8) {
+		for (int a = 0; a < m_numSteps; ++a) {
+			int px = left + a * w / (m_numSteps - 1);
+			fill(px, y + 4, px + 1, y + 11, 0xff606060);
 		}
 	}
 
 	minecraft->textures->loadAndBindTexture("gui/touchgui.png");
-	blit(xSliderStart + (int)(m_percentage * barWidth) - handleSizeX / 2, y, 226, 126, handleSizeX, handleSizeY, handleSizeX, handleSizeY);
+	glColor4f2(1, 1, 1, 1);
+	blit(knob - 4, y, 226, 126, 9, 15, 9, 15);
+	minecraft->font->draw(valueText(), (float)(left + w + 8), (float)(y + 4), 0xff000000, false);
 }
 
-void Slider::mouseClicked( Minecraft* minecraft, int x, int y, int buttonNum ) {
-	if(pointInside(x, y)) {
+void Slider::mouseClicked( Minecraft* minecraft, int mx, int my, int buttonNum ) {
+	if (buttonNum == MouseAction::ACTION_LEFT && pointInside(mx, my)) {
 		m_mouseDownOnElement = true;
+		m_percentage = Mth::clamp(float(mx - trackStart()) / float(trackWidth()), 0.0f, 1.0f);
 	}
 }
 
-void Slider::mouseReleased( Minecraft* minecraft, int x, int y, int buttonNum ) {
+void Slider::mouseReleased( Minecraft* minecraft, int mx, int my, int buttonNum ) {
+	if (!m_mouseDownOnElement) return;
+	update(minecraft);
 	m_mouseDownOnElement = false;
-} 
-
-void Slider::tick(Minecraft* minecraft) {
-	if(minecraft->screen != NULL) {
-		int xm = Mouse::getX();
-		int ym = Mouse::getY();
-		
-		minecraft->screen->toGUICoordinate(xm, ym);
-
-		if(m_mouseDownOnElement) {
-			m_percentage = float(xm - x) / float(width);
-			m_percentage = Mth::clamp(m_percentage, 0.0f, 1.0f);
-		}
-	}
+	apply(minecraft);   // 手指滑出控件外松开也生效
 }
 
-SliderFloat::SliderFloat(Minecraft* minecraft, OptionId option) 
+void Slider::tick(Minecraft* minecraft) { update(minecraft); }
+
+SliderFloat::SliderFloat(Minecraft* minecraft, OptionId option)
 : Slider(option), m_option(dynamic_cast<OptionFloat*>(minecraft->options.getOpt(option)))
 {
 	m_percentage = Mth::clamp((m_option->get() - m_option->getMin()) / (m_option->getMax() - m_option->getMin()), 0.f, 1.f);
 }
 
-SliderInt::SliderInt(Minecraft* minecraft, OptionId option) 
+std::string SliderFloat::valueText() {
+	char buf[16];
+	snprintf(buf, sizeof(buf), "%d%%", (int)(m_percentage * 100 + 0.5f));
+	return buf;
+}
+
+void SliderFloat::apply(Minecraft* minecraft) {
+	minecraft->options.set(m_optId, m_percentage * (m_option->getMax() - m_option->getMin()) + m_option->getMin());
+	minecraft->options.save();
+}
+
+SliderInt::SliderInt(Minecraft* minecraft, OptionId option)
 : Slider(option), m_option(dynamic_cast<OptionInt*>(minecraft->options.getOpt(option)))
 {
 	m_numSteps = m_option->getMax() - m_option->getMin() + 1;
-	m_percentage = float(m_option->get() - m_option->getMin()) / (m_numSteps-1);
+	m_percentage = float(m_option->get() - m_option->getMin()) / (m_numSteps - 1);
 }
 
-void SliderInt::render( Minecraft* minecraft, int xm, int ym ) {
-	Slider::render(minecraft, xm, ym);
+int SliderInt::value() const {
+	return m_option->getMin() + int(m_percentage * (m_numSteps - 1) + 0.5f);
 }
 
-void SliderInt::mouseReleased( Minecraft* minecraft, int x, int y, int buttonNum ) {
-	Slider::mouseReleased(minecraft, x, y, buttonNum);
-
-	if (pointInside(x, y)) {
-		int curStep = int(m_percentage * (m_numSteps-1) + 0.5f);
-		curStep = Mth::clamp(curStep + m_option->getMin(), m_option->getMin(), m_option->getMax());
-		m_percentage = float(curStep - m_option->getMin()) / (m_numSteps-1);
-
-		minecraft->options.set(m_optId, curStep);
+std::string SliderInt::valueText() {
+	int v = value();
+	if (m_optId == OPTIONS_DIFFICULTY) {
+		static const char* keys[] = { "peaceful", "easy", "normal", "hard" };
+		if (v >= 0 && v < 4) return I18n::get(std::string("options.difficulty.") + keys[v]);
 	}
+	if (m_optId == OPTIONS_GUI_SCALE) return "";   // 名称已显示在标签里
+	char buf[24];
+	snprintf(buf, sizeof(buf), m_optId == OPTIONS_VIEW_DISTANCE ? "%d区块" : "%d", v);
+	return buf;
 }
 
-void SliderFloat::mouseReleased( Minecraft* minecraft, int x, int y, int buttonNum ) {
-	Slider::mouseReleased(minecraft, x, y, buttonNum);
-
-	if (pointInside(x, y)) {
-		minecraft->options.set(m_optId, m_percentage * (m_option->getMax() - m_option->getMin()) + m_option->getMin());
-	}
+void SliderInt::apply(Minecraft* minecraft) {
+	int v = value();
+	m_percentage = float(v - m_option->getMin()) / (m_numSteps - 1);
+	minecraft->options.set(m_optId, v);
+	minecraft->options.save();
 }

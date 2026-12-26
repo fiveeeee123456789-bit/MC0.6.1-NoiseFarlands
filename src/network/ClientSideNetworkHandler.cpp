@@ -96,7 +96,7 @@ void ClientSideNetworkHandler::onDisconnect(const RakNet::RakNetGUID& guid)
 		}
 	}
 #ifndef STANDALONE_SERVER
-	minecraft->gui.addMessage("Disconnected from server");
+	minecraft->gui.addMessage("已与服务器断开连接");
 #endif
 }
 
@@ -253,7 +253,7 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, AddPlaye
     player->inventory->moveToSelectedSlot(slot, true);
 
 	std::string message = packet->name.C_String();
-	message += " joined the game";
+	message += " 加入了游戏";
 #ifndef STANDALONE_SERVER
 	minecraft->gui.addMessage(message);
 #endif

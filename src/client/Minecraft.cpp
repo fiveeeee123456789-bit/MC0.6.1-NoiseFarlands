@@ -765,7 +765,7 @@ void Minecraft::tickInput() {
 
 			if (key == Keyboard::KEY_F) {
 				int dst = options.getIntValue(OPTIONS_VIEW_DISTANCE);
-				options.set(OPTIONS_VIEW_DISTANCE, (dst + 1) % 4);
+				options.set(OPTIONS_VIEW_DISTANCE, dst >= 32 ? 2 : (dst < 4 ? 4 : (dst < 8 ? 8 : (dst < 16 ? 16 : 32))));
 			}
 			#ifdef CHEATS
 				if (key == Keyboard::KEY_U) {

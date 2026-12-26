@@ -23,12 +23,16 @@ public:
 	virtual void charPressed(char inputChar);
 	void setupPositions();
 	void buttonClicked(Button* button);
+	virtual void removed();
+	virtual void mouseClicked(int x, int y, int buttonNum);
 protected:
 	bool isShowingKeyboard;
 	SignTileEntity* sign;
 	int frame;
 	int line;
 private:
+	void syncLine();
+	void openInput();
 	ImageButton btnClose;
 };
 

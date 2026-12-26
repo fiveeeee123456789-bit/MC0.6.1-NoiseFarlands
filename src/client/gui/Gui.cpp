@@ -877,12 +877,12 @@ void Gui::renderDebugInfo() {
     float yMod = fmodf(p->yRot, 360.0f);
     if (yMod < 0) yMod += 360.0f;
     const char* facing; const char* axis;
-    if (yMod < 45 || yMod >= 315)      { facing = "South"; axis = "+Z"; }
-    else if (yMod < 135)                { facing = "West";  axis = "-X"; }
-    else if (yMod < 225)                { facing = "North"; axis = "-Z"; }
-    else                                { facing = "East";  axis = "+X"; }
+    if (yMod < 45 || yMod >= 315)      { facing = "南"; axis = "+Z"; }
+    else if (yMod < 135)                { facing = "西";  axis = "-X"; }
+    else if (yMod < 225)                { facing = "北"; axis = "-Z"; }
+    else                                { facing = "东";  axis = "+X"; }
 
-    const char* biomeName = "unknown";
+    const char* biomeName = "未知";
     if (lvl) {
         Biome* biome = lvl->getBiome(bx, bz);
         if (biome) biomeName = biome->name.c_str();
@@ -910,10 +910,10 @@ void Gui::renderDebugInfo() {
 
     if (rls) {
         showNoise = true;
-        noiseLabels[0] = "Low-Noise"; noiseLabels[1] = "High-Noise";
-        noiseLabels[2] = "Selector-Noise"; noiseLabels[3] = "Sand-Noise";
-        noiseLabels[4] = "Gravel-Noise"; noiseLabels[5] = "Scale-Noise";
-        noiseLabels[6] = "Depth-Noise"; noiseLabels[7] = "Tree-Density-Noise";
+        noiseLabels[0] = "低位噪声"; noiseLabels[1] = "高位噪声";
+        noiseLabels[2] = "选择噪声"; noiseLabels[3] = "沙子噪声";
+        noiseLabels[4] = "沙砾噪声"; noiseLabels[5] = "缩放噪声";
+        noiseLabels[6] = "深度噪声"; noiseLabels[7] = "树木密度噪声";
 
         const double s = 684.412;
         const double sXZ = s / 80.0;
@@ -944,9 +944,9 @@ noiseVals[7] = rls->getForestNoise(pxo * 0.5, pzo * 0.5);
         noiseValsF[7] = (float)rls->getForestNoise(fX * 0.5, fZ * 0.5);
     } else if (els) {
         showNoise = true;
-        noiseLabels[0] = "Low-Noise";  noiseLabels[1] = "High-Noise";
-        noiseLabels[2] = "Selector-Noise"; noiseLabels[3] = "OuterIslandDetection-Noise";
-        noiseLabels[4] = "FinalDensity-Value";      noiseLabels[5] = "IslandHeight-Value";
+        noiseLabels[0] = "低位噪声";  noiseLabels[1] = "高位噪声";
+        noiseLabels[2] = "选择噪声"; noiseLabels[3] = "外岛检测噪声";
+        noiseLabels[4] = "最终密度值";      noiseLabels[5] = "岛屿高度值";
         noiseLabels[6] = nullptr;        noiseLabels[7] = nullptr;
 
         // Double 精度噪声
@@ -1014,10 +1014,10 @@ noiseVals[7] = rls->getForestNoise(pxo * 0.5, pzo * 0.5);
     sprintf(ln[0], "Minecraft NoiseFarlands Reference [MFSCelebrate/BiliBiliMobile]");
     sprintf(ln[1], "%.2f fps", fps);
     ln[2][0] = '\0';
-    sprintf(ln[3], "--- Local Server Position ---");
+    sprintf(ln[3], "--- 本地坐标 ---");
     if (showBig) {
     snprintf(ln[4], sizeof(ln[4]),
-        "XYZ(BigWorldCoordinate): %s / %s / %s",
+        "XYZ（大世界坐标）: %s / %s / %s",
         bigPXStr.c_str(), bigPYStr.c_str(), bigPZStr.c_str());
     } else {
     snprintf(ln[4], sizeof(ln[4]),
@@ -1026,60 +1026,60 @@ noiseVals[7] = rls->getForestNoise(pxo * 0.5, pzo * 0.5);
     }
     
     if (showBig) {
-        snprintf(ln[5], sizeof(ln[5]), "X(World/BigWorldCoordinate): %s", pxoBigStr.c_str());
-        snprintf(ln[6], sizeof(ln[6]), "Y(World/BigWorldCoordinate): %s", pyoBigStr.c_str());
-        snprintf(ln[7], sizeof(ln[7]), "Z(World/BigWorldCoordinate): %s", pzoBigStr.c_str());
+        snprintf(ln[5], sizeof(ln[5]), "X（世界/大世界坐标）: %s", pxoBigStr.c_str());
+        snprintf(ln[6], sizeof(ln[6]), "Y（世界/大世界坐标）: %s", pyoBigStr.c_str());
+        snprintf(ln[7], sizeof(ln[7]), "Z（世界/大世界坐标）: %s", pzoBigStr.c_str());
     } else {
-        sprintf(ln[5], "X(World): %.15f", pxo);
-        sprintf(ln[6], "Y(World): %.15f", pyo);
-        sprintf(ln[7], "Z(World): %.15f", pzo);
+        sprintf(ln[5], "X（世界）: %.15f", pxo);
+        sprintf(ln[6], "Y（世界）: %.15f", pyo);
+        sprintf(ln[7], "Z（世界）: %.15f", pzo);
     }
 
     if (!sOffX.empty()) {
         snprintf(ln[8], sizeof(ln[8]),
-            "Offset: %s / %s / %s (Scale: %s / %s / %s)",
+            "偏移: %s / %s / %s（缩放: %s / %s / %s）",
             sOffX.c_str(), sOffY.c_str(), sOffZ.c_str(), sSclX.c_str(), sSclY.c_str(), sSclZ.c_str());
     } else {
         snprintf(ln[8], sizeof(ln[8]),
-            "Offsets: %.2f / %.2f / %.2f (Scales: %.3f / %.3f / %.3f)",
+            "偏移: %.2f / %.2f / %.2f（缩放: %.3f / %.3f / %.3f）",
             terrainOffsetX, terrainOffsetY, terrainOffsetZ,
             worldScaleX, worldScaleY, worldScaleZ);
     }
 
     ln[9][0] = '\0';
-    sprintf(ln[10], "--- World Generator ---");
+    sprintf(ln[10], "--- 世界生成器 ---");
 
     // 🛡️ 64Bit Farlands：两种生成器都显示
-    sprintf(ln[11], "64Bit Farlands: %s", fringeEnabled ? "True" : "False");
+    sprintf(ln[11], "64位边境之地: %s", fringeEnabled ? "开" : "关");
 
     // 🛡️ ln[12]：普通世界 Sea Level，末地 Generator 类型
     if (isEnd) {
-        sprintf(ln[12], "LocalGenerator: TheEndLevelSource (.cpp)");
+        sprintf(ln[12], "本地生成器: TheEndLevelSource (.cpp)");
     } else {
-        sprintf(ln[12], "Sea Level: %d", seaLevel);
+        sprintf(ln[12], "海平面: %d", seaLevel);
     }
 
-    snprintf(ln[13], sizeof(ln[13]), "Terrain Noise: %s", firstPartD);
-    snprintf(ln[14], sizeof(ln[14]), "Surface Noise: %s", secondPartD);
+    snprintf(ln[13], sizeof(ln[13]), "地形噪声: %s", firstPartD);
+    snprintf(ln[14], sizeof(ln[14]), "地表噪声: %s", secondPartD);
     ln[15][0] = '\0';
-    snprintf(ln[16], sizeof(ln[16]), "Terrain Noise(Float): %s", firstPartF);
-    snprintf(ln[17], sizeof(ln[17]), "Surface Noise(Float): %s", secondPartF);
+    snprintf(ln[16], sizeof(ln[16]), "地形噪声（单精度）: %s", firstPartF);
+    snprintf(ln[17], sizeof(ln[17]), "地表噪声（单精度）: %s", secondPartF);
     ln[18][0] = '\0';
     ln[19][0] = '\0';
 
-    sprintf(ln[20], "--- Other Information ---");
-    sprintf(ln[21], "Block: %lld %lld %lld   Chunk: %lld %lld",
+    sprintf(ln[20], "--- 其他信息 ---");
+    sprintf(ln[21], "方块: %lld %lld %lld   区块: %lld %lld",
         (long long)bx, (long long)by, (long long)bz,
         (long long)cx, (long long)cz);
-    sprintf(ln[22], "Facing: %s (%s)  (%.1f / %.1f)  Biome: %s",
+    sprintf(ln[22], "朝向: %s (%s)  (%.1f / %.1f)  生物群系: %s",
         facing, axis, p->yRot, p->xRot, biomeName);
-    sprintf(ln[23], "Day %ld  Time: %ld  Seed: %ld", day, dayTime, seed);
+    sprintf(ln[23], "第 %ld 天  时间: %ld  种子: %ld", day, dayTime, seed);
     ln[24][0] = '\0';
 
     bool stripeRepairOn = minecraft->options.getBooleanValue(OPTIONS_STRIPE_REPAIR);
     if (!stripeRepairOn) {
         snprintf(ln[25], sizeof(ln[25]),
-            "Warning: Entity Rendering Has Become Invalid!!! (Enable Stripe Repair)");
+            "警告：实体渲染已失效！（请开启条纹修复）");
     } else {
         ln[25][0] = '\0';
     }
@@ -1154,9 +1154,9 @@ else if (i == 25)
         trimZeros(bufFloat);
         trimZeros(bufBig);
 
-        const char* labelText = "Current Precision: ";
-        const char* middleText = " (Float: ";
-        const char* bigText   = ") (BigWorldCoordinate: ";
+        const char* labelText = "当前精度: ";
+        const char* middleText = "（单精度: ";
+        const char* bigText   = "）（大世界坐标: ";
         const char* endText   = ")";
 
         float totalWidth = font->width(labelText)
@@ -1409,8 +1409,8 @@ void Gui::renderChatMessages( const int screenHeight, unsigned int max, bool isC
 
 				// special-case join/leave announcements
 			int baseColor = 0xffffff;
-			if (msg.find(" joined the game") != std::string::npos ||
-				msg.find(" left the game") != std::string::npos) {
+			if (msg.find(" 加入了游戏") != std::string::npos ||
+				msg.find(" 离开了游戏") != std::string::npos) {
 				baseColor = 0xffff00; // yellow
 			}
 			// replace previous logic; allow full colour tags now

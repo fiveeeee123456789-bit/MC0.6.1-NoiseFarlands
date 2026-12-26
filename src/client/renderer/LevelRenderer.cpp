@@ -81,7 +81,7 @@ cullCacheValid(false), cullSkipTimer(0),
     m_starsGenerated(false)
 {
 #ifdef OPENGL_ES
-	int maxChunksWidth = 2 * LEVEL_WIDTH / CHUNK_SIZE + 1;
+	int maxChunksWidth = 2 * 32 * 16 / CHUNK_SIZE + 2;   // 最大 32 区块半径
 	numListsOrBuffers = maxChunksWidth * maxChunksWidth * (128/CHUNK_SIZE) * 3;
 	chunkBuffers = new GLuint[numListsOrBuffers];
 	glGenBuffers2(numListsOrBuffers, chunkBuffers);
@@ -296,22 +296,10 @@ void LevelRenderer::allChanged()
 	Tile::leaves_carried->setFancy(fancy);
 	lastViewDistance = mc->options.getIntValue(OPTIONS_VIEW_DISTANCE);
 
-	int dist = (512 >> 3) << (3 - lastViewDistance);
-	if (lastViewDistance <= 2 && mc->isPowerVR())
-		dist = (int)((float)dist * 0.8f);
-	LOGI("last: %d, power: %d\n", lastViewDistance, mc->isPowerVR());
-
-	#if defined(RPI)
-		dist *= 0.6f;
-	#endif
-
-	if (dist > 400) dist = 400;
-	/*
-	* if (Minecraft.FLYBY_MODE) { dist = 512 - CHUNK_SIZE * 2; }
-	*/
-	xChunks = (dist / LevelRenderer::CHUNK_SIZE) + 1;
+	int dist = (2 * lastViewDistance + 1) * 16;
+	xChunks = dist / LevelRenderer::CHUNK_SIZE;
 	yChunks = (128 /  LevelRenderer::CHUNK_SIZE);
-	zChunks = (dist / LevelRenderer::CHUNK_SIZE) + 1;
+	zChunks = dist / LevelRenderer::CHUNK_SIZE;
 	chunksLength = xChunks * yChunks * zChunks;
 	LOGI("chunksLength: %d. Distance: %d\n", chunksLength, dist);
 
@@ -682,7 +670,7 @@ int LevelRenderer::renderChunks(int from, int to, int layer, float alpha)
         if (!sortedChunks[i]->empty[layer] && sortedChunks[i]->visible && sortedChunks[i]->occlusion_visible) {
             if (layer != 0 && player) {
                 float dSqr = sortedChunks[i]->distanceToSqr(player);
-                if (dSqr > 160.0f * 160.0f) continue;
+                if (dSqr > (lastViewDistance + 1) * 16.0f * (lastViewDistance + 1) * 16.0f) continue;
             }
 
             int list = sortedChunks[i]->getList(layer);

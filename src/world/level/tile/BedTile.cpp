@@ -73,7 +73,7 @@ bool BedTile::use(Level* level, int64_t x, int64_t y, int64_t z, Player* player)
 			BedTile::setOccupied(level, x, y, z, false);
 		}
 		else {
-			sleepingPlayer->displayClientMessage("This bed is occupied"/*"tile.bed.occupied"*/);
+			sleepingPlayer->displayClientMessage("这张床已被占用"/*"tile.bed.occupied"*/);
 			return true;
 		}
 	}
@@ -83,9 +83,9 @@ bool BedTile::use(Level* level, int64_t x, int64_t y, int64_t z, Player* player)
 		return true;
 	}
 	if(result == BedSleepingResult::NOT_POSSIBLE_NOW) {
-		player->displayClientMessage("You can only sleep at night" /*tile.bed.noSleep"*/);
+		player->displayClientMessage("只能在夜晚睡觉" /*tile.bed.noSleep"*/);
 	} else if(result == BedSleepingResult::NOT_SAFE) {
-		player->displayClientMessage("You may not rest now, there are monsters nearby"/*"tile.bed.notSafe"*/);
+		player->displayClientMessage("附近有怪物，现在不能休息"/*"tile.bed.notSafe"*/);
 	}
 	return true;
 }

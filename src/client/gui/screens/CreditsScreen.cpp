@@ -30,7 +30,7 @@ void CreditsScreen::init() {
 
     // prepare text lines
     _lines.clear();
-    _lines.push_back("Minecraft: Pocket Edition");
+    _lines.push_back("我的世界：口袋版");
     _lines.push_back("原版游戏：Mojang");
     _lines.push_back("");
     _lines.push_back("程序员：");
@@ -41,7 +41,7 @@ void CreditsScreen::init() {
     _lines.push_back("deepfriedwaffles");
     _lines.push_back("");
     // avoid color tags around the URL so it isn't mangled by the parser please
-    _lines.push_back("Join our Discord server: https://discord.gg/c58YesBxve");
+    _lines.push_back("加入我们的 Discord：https://discord.gg/c58YesBxve");
     _scrollSpeed = 0.5f;
     _scrollY = height; // start below screen
 }

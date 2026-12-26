@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         _glView = new GLView(getApplication(), this);
         //_glView.setEGLConfigChooser(8, 8, 8, 8, 16, 0);
 
-        _glView.setEGLConfigChooser(true);
+        _glView.setEGLConfigChooser(8, 8, 8, 0, 24, 0);   // 远视距需要 24 位深度
         //_glView
 
         _glView.commit();
