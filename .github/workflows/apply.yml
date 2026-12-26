@@ -1,0 +1,40 @@
+name: Apply Changes
+on: workflow_dispatch
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply zips
+        run: |
+          found=0
+          for z in android_only_changes.zip chinese_changes.zip; do
+            [ -f "$z" ] || continue
+            found=1
+            rm -rf /tmp/p
+            unzip -q "$z" -d /tmp/p
+            rm -rf /tmp/p/files/.github
+            cp -r /tmp/p/files/. .
+            if [ -f /tmp/p/delete_non_android.sh ]; then bash /tmp/p/delete_non_android.sh; fi
+            rm "$z"
+          done
+          [ "$found" = 1 ] || { echo "::error::仓库根目录没有找到 zip 文件"; exit 1; }
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Apply changes"
+          git push
+
+      - name: Start build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref "$GITHUB_REF_NAME"
