@@ -423,7 +423,7 @@ log_step "Package APK"
 
 rm -f "$APK_UNSIGNED" "$APK_ALIGNED" "$APK_SIGNED"
 
-"$AAPT" package -f -M "$ANDROID_MANIFEST" -S "$ANDROID_RES_DIR" -I "$ANDROID_PLATFORM_DIR/android.jar" -F "$APK_UNSIGNED"
+"$AAPT" package -f --rename-manifest-package com.mojang.minecraft061 -M "$ANDROID_MANIFEST" -S "$ANDROID_RES_DIR" -I "$ANDROID_PLATFORM_DIR/android.jar" -F "$APK_UNSIGNED"
 
 # add classes.dex and native library/libraries into apk.
 # when building for "all" we pack both ABIs into the same APK so Android can

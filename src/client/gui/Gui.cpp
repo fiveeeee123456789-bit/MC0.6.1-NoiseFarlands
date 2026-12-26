@@ -1,3 +1,6 @@
+#include <cstdio>
+#include <unistd.h>
+#include "../../platform/time.h"
 #include "Gui.h"
 #include "Font.h"
 #include "client/Options.h"
@@ -78,6 +81,27 @@ Gui::~Gui()
 	glDeleteBuffers(1, &_inventoryRc.vboId);
 }
 
+// 左上角：帧率和本进程占用的内存（不含部分显存）
+static void renderStats(Font* font) {
+	static int frames = 0;
+	static float last = getTimeS();
+	static char text[64] = "";
+	++frames;
+	float now = getTimeS();
+	if (now - last >= 0.5f || !text[0]) {
+		long pages = 0;
+		if (FILE* f = fopen("/proc/self/statm", "r")) {
+			if (fscanf(f, "%*ld %ld", &pages) != 1) pages = 0;
+			fclose(f);
+		}
+		int fps = now > last ? (int)(frames / (now - last) + 0.5f) : 0;
+		snprintf(text, sizeof(text), "帧率: %d  内存: %ld MB", fps, pages * sysconf(_SC_PAGESIZE) / (1024 * 1024));
+		frames = 0;
+		last = now;
+	}
+	font->drawShadow(text, 4, 4, 0xffffffff);
+}
+
 void Gui::render(float a, bool mouseFree, int xMouse, int yMouse) {
 
 	if (!minecraft->level || !minecraft->player)
@@ -100,6 +124,10 @@ void Gui::render(float a, bool mouseFree, int xMouse, int yMouse) {
     // L: 6
     // F: 3
 	int ySlot = screenHeight - 16 - 3;
+
+	if (minecraft->options.getBooleanValue(OPTIONS_SHOW_STATS) && !minecraft->options.getBooleanValue(OPTIONS_HIDEGUI)
+			&& !minecraft->options.getBooleanValue(OPTIONS_RENDER_DEBUG))
+		renderStats(font);
 
 	if (!minecraft->options.getBooleanValue(OPTIONS_HIDEGUI)) {
 		if (minecraft->gameMode->canHurtPlayer()) {

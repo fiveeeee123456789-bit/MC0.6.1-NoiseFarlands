@@ -99,7 +99,10 @@ static OptionBool endGenerator("end_generator", false);
 
 OptionString lastIp("lastip");
 
+static OptionBool showStats("showStats", true);
+
 void Options::initTable() {
+	m_options[OPTIONS_SHOW_STATS] = &showStats;
     m_options[OPTIONS_DIFFICULTY] = &difficulty;
     m_options[OPTIONS_HIDEGUI] = &hidegui;
     m_options[OPTIONS_THIRD_PERSON_VIEW] = &thirdPersonView;

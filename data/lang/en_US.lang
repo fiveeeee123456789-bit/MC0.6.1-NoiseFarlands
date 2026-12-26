@@ -1010,3 +1010,4 @@ desc.stonecutter=For crafting stoneblocks.
 desc.seedsmelon=Allows for more melons.
 desc.tile.melon=Can be cut up and eaten.
 options.renderChunks=Render Distance
+options.showStats=Show FPS and memory

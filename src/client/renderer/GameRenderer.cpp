@@ -916,7 +916,7 @@ void GameRenderer::prepareAndRenderClouds( LevelRenderer* levelRenderer, float a
 // levelRenderer->renderSun(a);
 
 // 改为：
-levelRenderer->renderSky(a);   // 这一行搞定全部
+// 天空已在主流程画过，这里只画云
 	glEnable(GL_DEPTH_TEST);
 glDepthFunc(GL_LEQUAL);
 	setupFog(0);

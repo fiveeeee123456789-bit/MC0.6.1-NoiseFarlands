@@ -108,6 +108,7 @@ enum OptionId {
     OPTIONS_END_CIRCLES,  // 🛡️ 新增：末地环开关
 
     OPTIONS_RPI_CURSOR,
+    OPTIONS_SHOW_STATS,
 	// Should be last!
 	OPTIONS_COUNT
 };

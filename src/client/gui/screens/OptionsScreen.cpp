@@ -250,7 +250,8 @@ optionPanes[3]->addOptionItem(OPTIONS_FANCY_GRAPHICS, minecraft)
     .addOptionItem(OPTIONS_ANAGLYPH_3D, minecraft)
     .addOptionItem(OPTIONS_VIEW_BOBBING, minecraft)
     .addOptionItem(OPTIONS_AMBIENT_OCCLUSION, minecraft)
-    .addOptionItem(OPTIONS_VIEW_DISTANCE, minecraft);   // 新加视距
+    .addOptionItem(OPTIONS_VIEW_DISTANCE, minecraft)
+    .addOptionItem(OPTIONS_SHOW_STATS, minecraft);   // 新加视距
 	optionPanes[3]->addOptionItem(OPTIONS_DEBUG_SCREEN_SIZE, minecraft);
 	// Tweaks
 	optionPanes[4]->addOptionItem(OPTIONS_ALLOW_SPRINT, minecraft)

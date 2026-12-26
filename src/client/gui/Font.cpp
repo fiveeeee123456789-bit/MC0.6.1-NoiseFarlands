@@ -45,7 +45,8 @@ const Font::Glyph& Font::glyph(int cp)
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, &rgba[0]);
 		// 还原字体贴图绑定，保持 Textures 的缓存一致
-		glBindTexture(GL_TEXTURE_2D, _textures->loadTexture(fontName));
+		_textures->invalidateBinding();
+		_textures->loadAndBindTexture(fontName);
 		g.advance = data[0] * 9 / 32 + 1;
 	}
 	return _glyphs.insert(std::make_pair(cp, g)).first->second;
@@ -407,7 +408,8 @@ void Font::drawSlow( const char* str, float x, float y, int color, bool darken /
 		t.draw();
 	}
 	if (!wide.empty())
-		glBindTexture(GL_TEXTURE_2D, _textures->loadTexture(fontName));
+		_textures->invalidateBinding();
+		_textures->loadAndBindTexture(fontName);
 	t.addOffset(-(float)x, -(float)y, 0);
 }
 

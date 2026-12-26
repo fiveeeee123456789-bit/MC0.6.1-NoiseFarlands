@@ -38,6 +38,7 @@ public:
             LOGI("invalidId!\n");
         }
 	}
+	__inline void invalidateBinding() { lastBoundTexture = Textures::InvalidId; }
 	TextureId loadTexture(const std::string& resourceName, bool inTextureFolder = true);
 	TextureId loadAndBindTexture(const std::string& resourceName);
 

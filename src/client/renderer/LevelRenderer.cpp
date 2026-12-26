@@ -65,7 +65,7 @@ LevelRenderer::LevelRenderer( Minecraft* mc)
 	renderedEntities(0),
 	culledEntities(0),
 
-	occlusionCheck(true),
+	occlusionCheck(false),   // GLES1 下没有遮挡查询结果，分批只会浪费状态切换
 	totalChunks(0), offscreenChunks(0), renderedChunks(0), occludedChunks(0), emptyChunks(0),
 
 	chunkFixOffs(0),
@@ -97,7 +97,6 @@ generateSky();
 	numListsOrBuffers = maxChunksWidth * maxChunksWidth * maxChunksWidth * 3;
 	chunkLists = glGenLists(numListsOrBuffers);
 #endif
-	m_sunTexture   = textures->loadTexture("environment/sun.png");
 	m_moonTexture = textures->loadTexture("environment/moon.png");
 m_starsTexture = textures->loadTexture("environment/stars.png");
 }
@@ -215,7 +214,7 @@ void LevelRenderer::generateStars() {
 }
 
 void LevelRenderer::renderSun(float a) {
-    textures->loadAndBindTexture("environment/sun.png");
+    if (textures->loadAndBindTexture("environment/sun.png") == Textures::InvalidId) return;
     Tesselator& t = Tesselator::instance;
     float size = 30.0f; // 原版
     t.begin();
@@ -227,7 +226,7 @@ void LevelRenderer::renderSun(float a) {
 }
 
 void LevelRenderer::renderMoon(float a) {
-    textures->loadAndBindTexture("environment/moon.png");
+    if (textures->loadAndBindTexture("environment/moon.png") == Textures::InvalidId) return;
     Tesselator& t = Tesselator::instance;
     float size = 20.0f; // 原版
     t.begin();
@@ -288,6 +287,7 @@ DLOG_C("setLevel: safe list count = %d", s_safeEntityCount);
 
 void LevelRenderer::allChanged()
 {
+	cullCacheValid = false;
 	deleteChunks();
 
 	bool fancy = mc->options.getBooleanValue(OPTIONS_FANCY_GRAPHICS);
@@ -370,6 +370,7 @@ void LevelRenderer::deleteChunks()
 }
 
 void LevelRenderer::resortChunks(int64_t xc, int64_t yc, int64_t zc) {
+    cullCacheValid = false;
     xc -= CHUNK_SIZE / 2;
     zc -= CHUNK_SIZE / 2;
     xMinChunk = INT64_MAX; yMinChunk = INT64_MAX;
@@ -458,6 +459,7 @@ resortChunks(Mth::floor64(player->x), Mth::floor64(player->y), Mth::floor64(play
     }
 
     int count = 0;
+    if (layer == 0) glEnable2(GL_ALPHA_TEST);
     if (occlusionCheck && !mc->options.getBooleanValue(OPTIONS_ANAGLYPH_3D) && layer == 0) {
     int from = 0;
     int to = 16;
@@ -668,10 +670,7 @@ int LevelRenderer::renderChunks(int from, int to, int layer, float alpha)
         }
 
         if (!sortedChunks[i]->empty[layer] && sortedChunks[i]->visible && sortedChunks[i]->occlusion_visible) {
-            if (layer != 0 && player) {
-                float dSqr = sortedChunks[i]->distanceToSqr(player);
-                if (dSqr > (lastViewDistance + 1) * 16.0f * (lastViewDistance + 1) * 16.0f) continue;
-            }
+            if (player && !inViewRange(sortedChunks[i], player)) continue;
 
             int list = sortedChunks[i]->getList(layer);
             if (list >= 0) {
@@ -785,162 +784,42 @@ void LevelRenderer::tick()
 
 bool LevelRenderer::updateDirtyChunks( Mob* player, bool force )
 {
-	
-	bool slow = false;
+    if (dirtyChunks.empty()) return true;
 
-	if (slow) {
-		DirtyChunkSorter dirtySorter(player);
-		std::sort(dirtyChunks.begin(), dirtyChunks.end(), dirtySorter);
-		int64_t s = dirtyChunks.size() - 1;
-		int64_t amount = dirtyChunks.size();
-		for (int i = 0; i < amount; i++) {
-			Chunk* chunk = dirtyChunks[s-i];
-			if (!force) {
-				if (chunk->distanceToSqr(player) > 16 * 16) {
-					if (chunk->visible) {
-						if (i >= MAX_VISIBLE_REBUILDS_PER_FRAME) return false;
-					} else {
-						if (i >= MAX_INVISIBLE_REBUILDS_PER_FRAME) return false;
-					}
-				}
-			} else {
-				if (!chunk->visible) continue;
-			}
-			chunk->rebuild();
+    static const double NearDistSqr = 24.0 * 24.0;  // 身边的立即重建（挖放方块不延迟）
+    static const size_t MaxFarPerFrame = 8;
+    static const float  FarBudget = 0.006f;         // 远处每帧最多约 6 毫秒
 
-			dirtyChunks.erase( std::find(dirtyChunks.begin(), dirtyChunks.end(), chunk) ); // @q: s-i?
-			chunk->setClean();
-		}
+    std::vector<std::pair<double, Chunk*> > nearList, farList;
+    for (size_t k = 0; k < dirtyChunks.size(); ++k) {
+        Chunk* c = dirtyChunks[k];
+        if (!c->isDirty() || !inViewRange(c, player)) continue;
+        double dist = c->distanceToSqr(player);
+        if (dist < NearDistSqr) nearList.push_back(std::make_pair(dist, c));
+        else farList.push_back(std::make_pair(c->visible ? dist : dist * 4 + 4096, c));  // 视野内优先
+    }
 
-		return dirtyChunks.size() == 0;
-	} else {
-		const int64_t count = 3;
+    std::sort(nearList.begin(), nearList.end());
+    for (size_t k = 0; k < nearList.size(); ++k) {
+        nearList[k].second->rebuild();
+        nearList[k].second->setClean();
+    }
 
-		DirtyChunkSorter dirtyChunkSorter(player);
-		Chunk* toAdd[count] = {NULL};
-		std::vector<Chunk*>* nearChunks = NULL;
+    size_t n = std::min(MaxFarPerFrame, farList.size());
+    std::partial_sort(farList.begin(), farList.begin() + n, farList.end());
+    Stopwatch watch;
+    watch.start();
+    for (size_t k = 0; k < n; ++k) {
+        if (k > 0 && !force && watch.stopContinue() > FarBudget) break;  // 每帧至少建一个
+        farList[k].second->rebuild();
+        farList[k].second->setClean();
+    }
 
-		int64_t pendingChunkSize = dirtyChunks.size();
-		int64_t pendingChunkRemoved = 0;
-
-		for (int64_t i = 0; i < pendingChunkSize; i++) {
-			Chunk* chunk = dirtyChunks[i];
-
-			if (!force) {
-				if (chunk->distanceToSqr(player) > 1024.0f) {
-					int index;
-
-					// is this chunk in the closest <count>?
-					for (index = 0; index < count; index++) {
-						if (toAdd[index] != NULL && dirtyChunkSorter(toAdd[index], chunk) == false) {
-							break;
-						}
-					}
-
-					index--;
-
-					if (index > 0) {
-						int64_t x = index;
-						while (--x != 0) {
-							toAdd[x - 1] = toAdd[x];
-						}
-						toAdd[index] = chunk;
-					}
-
-					continue;
-				}
-			} else if (!chunk->visible) {
-				continue;
-			}
-
-			// chunk is very close -- always render
-
-			if (nearChunks == NULL) {
-				nearChunks = new std::vector<Chunk*>();
-			}
-
-			pendingChunkRemoved++;
-			nearChunks->push_back(chunk);
-			dirtyChunks[i] = NULL;
-		}
-
-		// if there are nearby chunks that need to be prepared for
-		// rendering, sort them and then process them
-		static const float MaxFrameTime = 1.0f / 100.0f;
-		Stopwatch chunkWatch;
-		chunkWatch.start();
-
-		if (nearChunks != NULL) {
-			if (nearChunks->size() > 1) {
-				std::sort(nearChunks->begin(), nearChunks->end(), dirtyChunkSorter);
-			}
-
-			for (int64_t i = nearChunks->size() - 1; i >= 0; i--) {
-				Chunk* chunk = (*nearChunks)[i];
-				chunk->rebuild();
-				chunk->setClean();
-			}
-			delete nearChunks;
-		}
-
-		// render the nearest <count> chunks (farther than 1024 units away)
-		int64_t secondaryRemoved = 0;
-
-		for (int64_t i = count - 1; i >= 0; i--) {
-			Chunk* chunk = toAdd[i];
-			if (chunk != NULL) {
-
-				float ttt = chunkWatch.stopContinue();
-				if (ttt >= MaxFrameTime) {
-					//LOGI("Too much work, I quit2!\n");
-					break;
-				}
-
-				if (!chunk->visible && i != count - 1) {
-					// escape early if chunks aren't ready
-					toAdd[i] = NULL;
-					toAdd[0] = NULL;
-					break;
-				}
-				toAdd[i]->rebuild();
-				toAdd[i]->setClean();
-				secondaryRemoved++;
-			}
-		}
-
-		// compact by removing nulls
-		int64_t cursor = 0;
-		int64_t target = 0;
-		int64_t arraySize = dirtyChunks.size();
-		while (cursor != arraySize) {
-			Chunk* chunk = dirtyChunks[cursor];
-			if (chunk != NULL) {
-				bool remove = false;
-                for (int i = 0; i < count && !remove; i++)
-                    if (chunk == toAdd[i]) {
-                        remove = true;
-                    }
-
-                if (!remove) {
-				//if (chunk == toAdd[0] || chunk == toAdd[1] || chunk == toAdd[2]) {
-				//	; // this chunk was rendered and should be removed
-				//} else {
-					if (target != cursor) {
-						dirtyChunks[target] = chunk;
-					}
-					target++;
-				}
-			}
-			cursor++;
-		}
-
-		// trim
-		if (cursor > target)
-			dirtyChunks.erase(dirtyChunks.begin() + target, dirtyChunks.end());
-
-		return pendingChunkSize == (pendingChunkRemoved + secondaryRemoved);
-	}
-	
+    size_t keep = 0;
+    for (size_t k = 0; k < dirtyChunks.size(); ++k)
+        if (dirtyChunks[k]->isDirty()) dirtyChunks[keep++] = dirtyChunks[k];
+    dirtyChunks.resize(keep);
+    return dirtyChunks.empty();
 }
 
 void LevelRenderer::renderHit( Player* player, const HitResult& h, int mode, /*ItemInstance*/void* inventoryItem, float a )
@@ -1078,43 +957,30 @@ void LevelRenderer::setTilesDirty( int x0, int y0, int z0, int x1, int y1, int z
 
 
 void LevelRenderer::cull(Culler* culler, float a) {
-    // 缓存快速路径：摄像机没怎么动，直接跳过
     Mob* player = mc->cameraTargetPlayer;
     if (player) {
         double xOff = player->xOld + (player->x - player->xOld) * a;
         double yOff = player->yOld + (player->y - player->yOld) * a;
         double zOff = player->zOld + (player->z - player->zOld) * a;
-        float yRot = player->yRot;
-        float xRot = player->xRot;
-
+        // 摄像机没动就沿用上次结果；缓存值只在真正剔除时更新
         if (cullCacheValid &&
-            fabs(xOff - lastCullCamX) < 2.0 &&
-            fabs(yOff - lastCullCamY) < 2.0 &&
-            fabs(zOff - lastCullCamZ) < 2.0 &&
-            fabs(yRot - lastCullYRot) < 5.0f &&
-            fabs(xRot - lastCullXRot) < 5.0f) {
-            return;   // 缓存命中，完全跳过
+            fabs(xOff - lastCullCamX) < 0.1 && fabs(yOff - lastCullCamY) < 0.1 &&
+            fabs(zOff - lastCullCamZ) < 0.1 &&
+            fabs(player->yRot - lastCullYRot) < 0.25f && fabs(player->xRot - lastCullXRot) < 0.25f) {
+            return;
         }
-
-        // 缓存不命中，更新缓存（但不立即执行，需经过跳帧判断）
         lastCullCamX = xOff; lastCullCamY = yOff; lastCullCamZ = zOff;
-        lastCullYRot = yRot; lastCullXRot = xRot;
+        lastCullYRot = player->yRot; lastCullXRot = player->xRot;
     }
+    for (int i = 0; i < chunksLength; i++)
+        chunks[i]->cull(culler);
+    cullCacheValid = true;
+}
 
-    // 跳帧：每两帧只执行一次真实剔除
-    cullSkipTimer++;
-    if (cullSkipTimer & 1) return;   // 奇数帧跳过
-
-    // 真正执行视锥体剔除
-    for (int i = 0; i < chunksLength; i++) {
-        if (!chunks[i]->isEmpty()) {
-            if (!chunks[i]->visible || ((i + cullStep) & 15) == 0) {
-                chunks[i]->cull(culler);
-            }
-        }
-    }
-    cullStep++;
-    cullCacheValid = true;   // 标记缓存有效
+bool LevelRenderer::inViewRange(const Chunk* c, const Entity* player) const {
+    double dx = player->x - (double)c->xm, dz = player->z - (double)c->zm;
+    double r = (lastViewDistance + 1) * 16.0;
+    return dx * dx + dz * dz <= r * r;
 }
 
 void LevelRenderer::skyColorChanged()
@@ -1231,6 +1097,11 @@ void LevelRenderer::renderSky(float a){
         b = bb;
     }
 
+    // 近视距时缩小天体，避免被远裁剪面切成碎块
+    glPushMatrix();
+    float skyScale = Mth::clamp(lastViewDistance * 16.0f / 128.0f, 0.1f, 1.0f);
+    glScalef(skyScale, skyScale, skyScale);
+
     // ========== 上层天空穹顶 ==========
     glDisable(GL_TEXTURE_2D);
     glColor4f(r, g, b, 1.0f);
@@ -1311,7 +1182,7 @@ void LevelRenderer::renderSky(float a){
     glDisable(GL_BLEND);
     glEnable(GL_ALPHA_TEST);
     glEnable(GL_FOG);
-    glPopMatrix();
+    glPopMatrix();   // 对应下面的缩放
 }
 
 void LevelRenderer::renderSunriseSunset(float a) {

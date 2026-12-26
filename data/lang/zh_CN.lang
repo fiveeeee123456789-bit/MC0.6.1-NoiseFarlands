@@ -562,3 +562,4 @@ desc.stonecutter=用于加工石质方块。
 desc.seedsmelon=种出更多西瓜。
 desc.tile.melon=可切开食用。
 options.renderChunks=渲染距离
+options.showStats=显示帧率和内存
