@@ -22,8 +22,8 @@ SimpleChooseLevelScreen::SimpleChooseLevelScreen(const std::string& levelName)
     gamemode(GameType::Survival),
     cheatsEnabled(false),
     noiseMode(-1),                     // 初始化为 -1，表示未读取
-    tLevelName(0, "World name"),
-    tSeed(1, "World seed")
+    tLevelName(0, "世界名称"),
+    tSeed(1, "世界种子")
 {
 }
 
@@ -42,10 +42,10 @@ void SimpleChooseLevelScreen::init()
     // make sure the base class loads the existing level list
     ChooseLevelScreen::init();
 
-    tLevelName.text = "New world";
+    tLevelName.text = "新的世界";
 
     // header + close button
-    bHeader = new Touch::THeader(0, "Create World");
+    bHeader = new Touch::THeader(0, "创建世界");
     bBack = new ImageButton(2, "");
     {
         ImageDef def;
@@ -56,15 +56,15 @@ void SimpleChooseLevelScreen::init()
         bBack->setImageDef(def, true);
     }
     if (/* minecraft->useTouchscreen() */ true) {
-        bGamemode = new Touch::TButton(1, "Survival mode");
-        bCheats  = new Touch::TButton(4, "Cheats: Off");
-        bNoiseMode = new Touch::TButton(5, "Noise mode: 32-bit");   // 临时文字，马上会根据实际选项更新
-        bCreate  = new Touch::TButton(3, "Create");
+        bGamemode = new Touch::TButton(1, "生存模式");
+        bCheats  = new Touch::TButton(4, "作弊：关");
+        bNoiseMode = new Touch::TButton(5, "噪声模式：32位");   // 临时文字，马上会根据实际选项更新
+        bCreate  = new Touch::TButton(3, "创建");
     } else {
-        bGamemode = new Button(1, "Survival mode");
-        bCheats  = new Button(4, "Cheats: Off");
-        bNoiseMode = new Button(5, "Noise mode: 32-bit");
-        bCreate  = new Button(3, "Create");
+        bGamemode = new Button(1, "生存模式");
+        bCheats  = new Button(4, "作弊：关");
+        bNoiseMode = new Button(5, "噪声模式：32位");
+        bCreate  = new Button(3, "创建");
     }
 
     // --- 🆕 从全局选项读取当前噪声模式并同步界面 ---
@@ -74,16 +74,16 @@ void SimpleChooseLevelScreen::init()
 	bool isTheEnd = opts.getBooleanValue(OPTIONS_END_GENERATOR);
     if (isDouble) {
         noiseMode = 2;
-        bNoiseMode->msg = "Noise mode: Double";
+        bNoiseMode->msg = "噪声模式：双精度";
     } else if (is64) {
         noiseMode = 1;
-        bNoiseMode->msg = "Noise mode: 64-bit";
+        bNoiseMode->msg = "噪声模式：64位";
     } else if (isTheEnd) {
         noiseMode = 3;
-        bNoiseMode->msg = "Noise mode: The End";
+        bNoiseMode->msg = "噪声模式：末地";
     } else {
         noiseMode = 0;
-        bNoiseMode->msg = "Noise mode: 32-bit";
+        bNoiseMode->msg = "噪声模式：32位";
     }
     // ---------------------------------------------
 
@@ -176,9 +176,9 @@ void SimpleChooseLevelScreen::render( int xm, int ym, float a )
 
     const char* modeDesc = NULL;
     if (gamemode == GameType::Survival) {
-        modeDesc = "Mobs, health and gather resources";
+        modeDesc = "有怪物和生命值，需要收集资源";
     } else if (gamemode == GameType::Creative) {
-        modeDesc = "Unlimited resources and flying";
+        modeDesc = "无限资源，可以飞行";
     }
     if (modeDesc) {
         drawCenteredString(minecraft->font, modeDesc, width / 2, bGamemode->y + bGamemode->height + 4, 0xffcccccc);
@@ -187,17 +187,17 @@ void SimpleChooseLevelScreen::render( int xm, int ym, float a )
     // 噪声模式描述
     const char* noiseDesc = NULL;
     switch (noiseMode) {
-    case 0: noiseDesc = "32-bit int (Original)"; break;
-    case 1: noiseDesc = "64-bit int (64-bit Generation)"; break;
-    case 2: noiseDesc = "Double (Imitate Java Edition)"; break;
-    case 3: noiseDesc = "End stone islands in the void"; break;  // 🔧 新增
+    case 0: noiseDesc = "32位整数（原版）"; break;
+    case 1: noiseDesc = "64位整数（64位生成）"; break;
+    case 2: noiseDesc = "双精度（模仿 Java 版）"; break;
+    case 3: noiseDesc = "虚空中的末地石岛屿"; break;  // 🔧 新增
 	}
     if (noiseDesc) {
        drawCenteredString(minecraft->font, noiseDesc, width / 2, bNoiseMode->y + bNoiseMode->height + 20, 0xffcccccc);
 	}
 
-    drawString(minecraft->font, "World name:", tLevelName.x, tLevelName.y - Font::DefaultLineHeight - 2, 0xffcccccc);
-    drawString(minecraft->font, "World seed:", tSeed.x, tSeed.y - Font::DefaultLineHeight - 2, 0xffcccccc);
+    drawString(minecraft->font, "世界名称：", tLevelName.x, tLevelName.y - Font::DefaultLineHeight - 2, 0xffcccccc);
+    drawString(minecraft->font, "世界种子：", tSeed.x, tSeed.y - Font::DefaultLineHeight - 2, 0xffcccccc);
 
     Screen::render(xm, ym, a);
     glDisable2(GL_BLEND);
@@ -246,23 +246,23 @@ void SimpleChooseLevelScreen::buttonClicked( Button* button )
 
     if (button == bGamemode) {
         gamemode ^= 1;
-        bGamemode->msg = (gamemode == GameType::Survival) ? "Survival mode" : "Creative mode";
+        bGamemode->msg = (gamemode == GameType::Survival) ? "生存模式" : "创造模式";
         return;
     }
 
     if (button == bCheats) {
         cheatsEnabled = !cheatsEnabled;
-        bCheats->msg = cheatsEnabled ? "Cheats: On" : "Cheats: Off";
+        bCheats->msg = cheatsEnabled ? "作弊：开" : "作弊：关";
         return;
     }
 
     if (button == bNoiseMode) {
     noiseMode = (noiseMode + 1) % 4;  // 🔧 3 → 4
     switch (noiseMode) {
-        case 0: bNoiseMode->msg = "Noise mode: 32-bit";  break;
-        case 1: bNoiseMode->msg = "Noise mode: 64-bit";  break;
-        case 2: bNoiseMode->msg = "Noise mode: Double";  break;
-        case 3: bNoiseMode->msg = "Noise mode: The End"; break;  // 🔧 新增
+        case 0: bNoiseMode->msg = "噪声模式：32位";  break;
+        case 1: bNoiseMode->msg = "噪声模式：64位";  break;
+        case 2: bNoiseMode->msg = "噪声模式：双精度";  break;
+        case 3: bNoiseMode->msg = "噪声模式：末地"; break;  // 🔧 新增
     }
     return;
 	}

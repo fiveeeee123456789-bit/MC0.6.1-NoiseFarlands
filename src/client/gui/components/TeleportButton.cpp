@@ -2,7 +2,7 @@
 #include "../screens/TeleportScreen.h"
 
 TeleportButton::TeleportButton(int id, Minecraft* minecraft)
-    : Touch::TButton(id, "Teleport"), minecraft(minecraft) {
+    : Touch::TButton(id, "传送"), minecraft(minecraft) {
     // 显式设置按钮尺寸（原版 TButton 默认 66x26，但为了保险再次明确）
     width = 66;
     height = 26;

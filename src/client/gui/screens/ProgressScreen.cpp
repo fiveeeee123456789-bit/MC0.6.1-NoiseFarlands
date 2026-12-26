@@ -62,7 +62,7 @@ void ProgressScreen::render( int xm, int ym, float a )
 
     glEnable2(GL_BLEND);
 
-	const char* title = "Generating world";
+	const char* title = "正在生成世界";
 	minecraft->font->drawShadow(title, (float)((width - minecraft->font->width(title)) / 2), (float)(height / 2 - 4 - 16), 0xffffff);
 
 	const char* status = minecraft->getProgressMessage();
@@ -72,8 +72,8 @@ void ProgressScreen::render( int xm, int ym, float a )
 	minecraft->font->drawShadow(status, (float)progressLeft, (float)progressY, 0xffffff);
 
 #if APPLE_DEMO_PROMOTION
-	drawCenteredString(minecraft->font, "This demonstration version", width/2, progressY + 36, 0xffffff);
-    drawCenteredString(minecraft->font, "does not allow saving games", width/2, progressY + 46, 0xffffff);
+	drawCenteredString(minecraft->font, "此试玩版本", width/2, progressY + 36, 0xffffff);
+    drawCenteredString(minecraft->font, "无法保存游戏", width/2, progressY + 46, 0xffffff);
 #endif
     
 	// If we're locating the server, show our famous spinner!
@@ -94,6 +94,6 @@ bool ProgressScreen::isInGameScreen() { return false; }
 void ProgressScreen::tick() {
 	// After 10 seconds of not connecting -> write an error message and go back
 	if (++ticks == 10 * SharedConstants::TicksPerSecond && minecraft->getProgressStatusId() == 0) {
-		minecraft->setScreen( new DisconnectionScreen("Could not connect to server. Try again.") );
+		minecraft->setScreen( new DisconnectionScreen("无法连接服务器，请重试。") );
 	}
 }

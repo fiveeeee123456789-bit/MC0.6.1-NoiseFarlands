@@ -23,7 +23,7 @@ void TeleportScreen::init() {
 
 void TeleportScreen::render(int xm, int ym, float a) {
     fill(0, 0, width, height, 0x80000000);
-    minecraft->font->draw("Enter coordinates (X Y Z), support ~ for relative:", 
+    minecraft->font->draw("输入坐标（X Y Z），支持 ~ 相对坐标：", 
                           width / 2 - 200, height / 2 - 50, 0xffffff);
     if (textBox) textBox->render(minecraft, xm, ym);
 }

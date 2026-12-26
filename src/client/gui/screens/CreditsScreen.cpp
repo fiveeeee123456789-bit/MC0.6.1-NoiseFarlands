@@ -15,7 +15,7 @@ CreditsScreen::~CreditsScreen() {
 }
 
 void CreditsScreen::init() {
-    bHeader = new Touch::THeader(0, "Credits");
+    bHeader = new Touch::THeader(0, "制作名单");
     btnBack = new ImageButton(1, "");
     {
         ImageDef def;
@@ -31,9 +31,9 @@ void CreditsScreen::init() {
     // prepare text lines
     _lines.clear();
     _lines.push_back("Minecraft: Pocket Edition");
-    _lines.push_back("Original game by Mojang");
+    _lines.push_back("原版游戏：Mojang");
     _lines.push_back("");
-    _lines.push_back("Programmers:");
+    _lines.push_back("程序员：");
     _lines.push_back("mschiller890");
     _lines.push_back("InviseDivine");
     _lines.push_back("Kolyah35");

@@ -24,9 +24,9 @@
 namespace Touch {
 
 #if defined(__APPLE__)
-    static const std::string demoVersionString("Not available in the Lite version");
+    static const std::string demoVersionString("精简版中不可用");
 #else
-    static const std::string demoVersionString("Not available in the demo version");
+    static const std::string demoVersionString("试玩版中不可用");
 #endif
 
 #ifdef __APPLE__
@@ -53,12 +53,12 @@ IngameBlockSelectionScreen::IngameBlockSelectionScreen()
 :	selectedItem(0),
 	_blockList(NULL),
 	_pendingClose(false),
-	bArmor  (4, "Armor"),
+	bArmor  (4, "盔甲"),
 	bDone   (3, ""),
 	//bDone   (3, "Done"),
-	bMenu   (2, "Menu"),
-	bCraft  (1, "Craft"),
-	bHeader (0, "Select blocks")
+	bMenu   (2, "菜单"),
+	bCraft  (1, "合成"),
+	bHeader (0, "选择方块")
 {
 }
 

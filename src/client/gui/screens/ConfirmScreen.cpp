@@ -7,8 +7,8 @@ ConfirmScreen::ConfirmScreen(Screen* parent_, const std::string& title1_, const 
 	title1(title1_),
 	title2(title2_),
 	id(id_),
-	yesButtonText("Ok"),
-	noButtonText("Cancel"),
+	yesButtonText("确定"),
+	noButtonText("取消"),
 	yesButton(0),
 	noButton(0)
 {

@@ -18,9 +18,9 @@ InBedScreen::~InBedScreen() {
 
 void InBedScreen::init() {
 	if (/* minecraft->useTouchscreen() */ true) {
-		bWakeUp = new Touch::TButton(1, "Leave Bed");
+		bWakeUp = new Touch::TButton(1, "起床");
 	} else {
-		bWakeUp = new Button(1, "Leave Bed");
+		bWakeUp = new Button(1, "起床");
 	}
 	buttons.push_back(bWakeUp);
 

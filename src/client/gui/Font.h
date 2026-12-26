@@ -5,11 +5,14 @@
 
 #include <string>
 #include <cctype>
+#include <map>
+#include <vector>
 
 #include "../renderer/gles.h"
 
 class Textures;
 class Options;
+class AppPlatform;
 
 class Font
 {
@@ -32,7 +35,13 @@ public:
 	int height(const std::string& str);
 
 	static std::string sanitize(const std::string& str);
+	// 读取一个 UTF-8 字符并前移 i；无法解析时按单字节返回
+	static int nextCodepoint(const std::string& str, size_t& i);
+	static AppPlatform* glyphSource;
 private:
+	struct Glyph { GLuint texture; int advance; };
+	std::map<int, Glyph> _glyphs;
+	const Glyph& glyph(int codepoint);
 	void buildChar(unsigned char i, float x = 0, float y = 0);
 	void drawSlow(const std::string& str, float x, float y, int color, bool darken = false);
 	void drawSlow(const char* str, float x, float y, int color, bool darken = false);

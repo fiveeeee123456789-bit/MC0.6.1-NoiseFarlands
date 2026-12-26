@@ -106,7 +106,7 @@ void TouchWorldSelectionList::renderItem( int i, int x, int y, int h, Tesselator
 		t.draw();
 	} else {
 		// Draw the "Create new world" icon
-		drawCenteredString(minecraft->font, "Create new", centerx, TY +  12, textColor);
+		drawCenteredString(minecraft->font, "新建", centerx, TY +  12, textColor);
 
 		minecraft->textures->loadAndBindTexture("gui/touchgui.png");
 
@@ -278,9 +278,9 @@ void TouchWorldSelectionList::tweenInited() {
 //
 SelectWorldScreen::SelectWorldScreen()
 :	bDelete (1, ""),
-	bCreate (2, "Create new"),
-	bBack   (3, "Back"),
-	bHeader (0, "Select world"),
+	bCreate (2, "新建"),
+	bBack   (3, "返回"),
+	bHeader (0, "选择世界"),
 	bWorldView(4, ""),
 	worldsList(NULL),
 	_hasStartedLevel(false)
@@ -349,7 +349,7 @@ void SelectWorldScreen::buttonClicked(Button* button)
 {
 	if (button->id == bCreate.id) {
 		if (!_hasStartedLevel) {
-			std::string name = getUniqueLevelName("World");
+			std::string name = getUniqueLevelName("世界");
 			minecraft->setScreen(new SimpleChooseLevelScreen(name));
 		}
 	}
@@ -414,7 +414,7 @@ void SelectWorldScreen::tick()
 #if 0
 	if (_state == _STATE_CREATEWORLD) {
 		#if defined(RPI)
-			std::string levelId = getUniqueLevelName("World");
+			std::string levelId = getUniqueLevelName("世界");
 			//int seed = Util::hashCode("/r/Minecraft");
 			LevelSettings settings(getEpochTimeS(), GameType::Creative);
 			minecraft->selectLevel(levelId, levelId, settings);
@@ -422,7 +422,7 @@ void SelectWorldScreen::tick()
 			minecraft->setScreen(new ProgressScreen());
 			_hasStartedLevel = true;
 		#elif defined(PLATFORM_DESKTOP)
-			std::string name = getUniqueLevelName("World");
+			std::string name = getUniqueLevelName("世界");
 			minecraft->setScreen(new SimpleChooseLevelScreen(name));
 		#else
 			int status = minecraft->platform()->getUserInputStatus();
@@ -488,7 +488,7 @@ void SelectWorldScreen::tick()
 	if (worldsList->hasPickedLevel) {
 		if (worldsList->pickedIndex == worldsList->levels.size()) {
 			worldsList->hasPickedLevel = false;
-			std::string name = getUniqueLevelName("World");
+			std::string name = getUniqueLevelName("世界");
 			minecraft->setScreen(new SimpleChooseLevelScreen(name));
 		} else {
 			minecraft->selectLevel(worldsList->pickedLevel.id, worldsList->pickedLevel.name, LevelSettings::None());
@@ -585,9 +585,9 @@ void SelectWorldScreen::keyPressed( int eventKey )
 // Delete World Screen
 //
 TouchDeleteWorldScreen::TouchDeleteWorldScreen(const LevelSummary& level)
-:	ConfirmScreen(NULL, "Are you sure you want to delete this world?",
-						"'" + level.name + "' will be lost forever!",
-						"Delete", "Cancel", 0),
+:	ConfirmScreen(NULL, "确定要删除这个世界吗？",
+						"'" + level.name + "' 将永久消失！",
+						"删除", "取消", 0),
 	_level(level)
 {
 	tabButtonIndex = 1;

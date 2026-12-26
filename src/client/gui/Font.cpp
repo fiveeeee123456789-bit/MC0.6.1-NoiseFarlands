@@ -6,6 +6,50 @@
 #include "../renderer/Tesselator.h"
 #include "../../util/Mth.h"
 #include <cstring>
+#include "../../AppPlatform.h"
+
+AppPlatform* Font::glyphSource = NULL;
+
+int Font::nextCodepoint(const std::string& str, size_t& i)
+{
+	unsigned char c = (unsigned char)str[i++];
+	int extra = (c >= 0xC2 && c <= 0xDF) ? 1 : (c >= 0xE0 && c <= 0xEF) ? 2 : (c >= 0xF0 && c <= 0xF4) ? 3 : 0;
+	if (!extra || i + extra > str.size()) return c;
+	int cp = c & (0x3F >> extra);
+	for (int k = 0; k < extra; ++k) {
+		unsigned char n = (unsigned char)str[i + k];
+		if ((n & 0xC0) != 0x80) return c;
+		cp = (cp << 6) | (n & 0x3F);
+	}
+	i += extra;
+	return cp;
+}
+
+const Font::Glyph& Font::glyph(int cp)
+{
+	std::map<int, Glyph>::iterator it = _glyphs.find(cp);
+	if (it != _glyphs.end()) return it->second;
+
+	Glyph g = { 0, 0 };
+	std::vector<int> data;
+	if (glyphSource && cp <= 0xFFFF) data = glyphSource->renderGlyph(cp);
+	if (data.size() == 1 + 32 * 32) {
+		std::vector<unsigned char> rgba(32 * 32 * 4, 255);
+		for (int p = 0; p < 32 * 32; ++p)
+			rgba[p * 4 + 3] = (unsigned char)(((unsigned int)data[p + 1]) >> 24);
+		glGenTextures(1, &g.texture);
+		glBindTexture(GL_TEXTURE_2D, g.texture);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, &rgba[0]);
+		// 还原字体贴图绑定，保持 Textures 的缓存一致
+		glBindTexture(GL_TEXTURE_2D, _textures->loadTexture(fontName));
+		g.advance = data[0] * 9 / 32 + 1;
+	}
+	return _glyphs.insert(std::make_pair(cp, g)).first->second;
+}
 
 Font::Font( Options* options, const std::string& name, Textures* textures )
 :	options(options),
@@ -39,6 +83,7 @@ Font::Font( Options* options, const std::string& name, Textures* textures )
 
 void Font::onGraphicsReset()
 {
+	_glyphs.clear();
 	init(options);
 }
 
@@ -234,22 +279,15 @@ int Font::width( const std::string& str )
 	int maxLen = 0;
 	int len = 0;
 
-	for (unsigned int i = 0; i < str.length(); i++) {
-		if (str[i] == '\xa7') {
-			i++;
+	for (size_t i = 0; i < str.length(); ) {
+		int cp = nextCodepoint(str, i);
+		if (cp == 0xa7) {
+			if (i < str.length()) ++i;
+		} else if (cp == '\n') {
+			if (len > maxLen) maxLen = len;
+			len = 0;
 		} else {
-			//int ch = SharedConstants.acceptableLetters.indexOf(str.charAt(i));
-			//if (ch >= 0) {
-			//    len += charWidths[ch + 32];
-			//}
-			if (str[i] == '\n') {
-				if (len > maxLen) maxLen = len;
-				len = 0;
-			}
-			else {
-				int charWidth = charWidths[ (unsigned char) str[i] ];
-				len += charWidth;
-			}
+			len += cp < 256 ? charWidths[cp] : glyph(cp).advance;
 		}
 	}
 	return maxLen>len? maxLen : len;
@@ -270,46 +308,42 @@ int Font::height( const std::string& str ) {
 
 std::string Font::sanitize( const std::string& str )
 {
-	std::string sanitized(str.length() + 1, 0);
-	int j = 0;
-
-	for (unsigned int i = 0; i < str.length(); i++) {
-		if (str[i] == '\xa7') {
-			i++;
-			//} else if (SharedConstants.acceptableLetters.indexOf(str.charAt(i)) >= 0) {
+	std::string out;
+	for (size_t i = 0; i < str.length(); ) {
+		size_t start = i;
+		if (nextCodepoint(str, i) == 0xa7) {
+			if (i < str.length()) ++i;
 		} else {
-			sanitized[j++] = str[i];
+			out.append(str, start, i - start);
 		}
 	}
-	return sanitized.erase(j);
+	return out;
 }
 
 void Font::drawWordWrap( const std::string& str, float x, float y, float w, int col )
 {
-	char* cstr = new char[str.length() + 1];
-	strncpy(cstr, str.c_str(), str.length());
-	cstr[str.length()] = 0;
+	// 英文按单词换行，中文可在任意字符处换行
+	std::string line, word;
+	for (size_t i = 0; i <= str.size(); ) {
+		size_t start = i;
+		int cp = i < str.size() ? nextCodepoint(str, i) : (++i, ' ');
+		bool space = cp == ' ' || cp == '\n' || cp == '\t' || cp == '\r';
+		if (!space && cp < 128) { word.append(str, start, i - start); continue; }
 
-	const char* lims = " \n\t\r";
-	char* ptok = strtok(cstr, lims);
-
-	std::vector<std::string> words;
-	while (ptok != NULL) {
-		words.push_back( ptok );
-		ptok = strtok(NULL, lims);
-	}
-
-	delete[] cstr;
-
-	int pos = 0;
-	while (pos < (int)words.size()) {
-		std::string line = words[pos++] + " ";
-		while (pos < (int)words.size() && width(line + words[pos]) < w) {
-			line += words[pos++] + " ";
+		std::string parts[2] = { word, space ? std::string() : str.substr(start, i - start) };
+		word.clear();
+		for (int k = 0; k < 2; ++k) {
+			if (parts[k].empty()) continue;
+			if (!line.empty() && width(line + parts[k]) > w) {
+				drawShadow(line, x, y, col);
+				y += lineHeight;
+				line.clear();
+			}
+			line += parts[k];
 		}
-		drawShadow(line, x, y, col);
-		y += lineHeight;
+		if (space && !line.empty()) line += ' ';
 	}
+	if (!line.empty()) drawShadow(line, x, y, col);
 }
 
 void Font::drawSlow( const std::string& str, float x, float y, int color, bool darken /*= false*/ ) {
@@ -337,16 +371,43 @@ void Font::drawSlow( const char* str, float x, float y, int color, bool darken /
 	float xOffset = 0;
 	float yOffset = 0;
 
-	while (unsigned char ch = *(str++)) {
-		if (ch == '\n') {
+	const std::string text(str);
+	struct Wide { int cp; float x, y; };
+	std::vector<Wide> wide;
+	for (size_t i = 0; i < text.size(); ) {
+		int cp = nextCodepoint(text, i);
+		if (cp == '\n') {
 			xOffset = 0;
 			yOffset += lineHeight;
+		} else if (cp < 128) {
+			buildChar((unsigned char)cp, xOffset, yOffset);
+			xOffset += fcharWidths[cp];
+		} else if (cp == 0xa7) {
+			if (i < text.size()) ++i;
 		} else {
-			buildChar(ch, xOffset, yOffset);
-			xOffset += fcharWidths[ch];
+			Wide w = { cp, xOffset, yOffset };
+			wide.push_back(w);
+			xOffset += glyph(cp).advance;
 		}
 	}
 	t.draw();
+
+	// 非 ASCII 字符（中文等）逐个用自己的贴图绘制
+	for (size_t i = 0; i < wide.size(); ++i) {
+		const Glyph& g = glyph(wide[i].cp);
+		if (!g.texture) continue;
+		glBindTexture(GL_TEXTURE_2D, g.texture);
+		float x0 = wide[i].x, y0 = wide[i].y - 1;
+		t.begin();
+		t.color((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff, alpha);
+		t.vertexUV(x0,     y0 + 9, 0, 0, 1);
+		t.vertexUV(x0 + 9, y0 + 9, 0, 1, 1);
+		t.vertexUV(x0 + 9, y0,     0, 1, 0);
+		t.vertexUV(x0,     y0,     0, 0, 0);
+		t.draw();
+	}
+	if (!wide.empty())
+		glBindTexture(GL_TEXTURE_2D, _textures->loadTexture(fontName));
 	t.addOffset(-(float)x, -(float)y, 0);
 }
 

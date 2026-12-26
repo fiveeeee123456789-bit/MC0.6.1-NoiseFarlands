@@ -11,9 +11,9 @@
 #include "network/ClientSideNetworkHandler.h"
 
 JoinByIPScreen::JoinByIPScreen() :
-    tIP(0, "Server IP"),
-    bHeader(1, "Join on server"),
-	bJoin(  2, "Join Game"),
+    tIP(0, "服务器 IP"),
+    bHeader(1, "加入服务器"),
+	bJoin(  2, "加入游戏"),
 	bBack(  3, "")
 {
 	bJoin.active = false;

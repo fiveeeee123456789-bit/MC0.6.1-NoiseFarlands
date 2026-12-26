@@ -56,7 +56,7 @@ void I18n::fillTranslations( AppPlatform* platform, const std::string& filename,
 			continue;
 
 		std::string value = Util::stringTrim(line.substr(spos + 1));
-		_strings.insert( std::make_pair(key, value ) );
+		_strings[key] = value;   // 允许中文覆盖英文
 	}
 
 	delete[] blob.data;

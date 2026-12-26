@@ -23,9 +23,9 @@
 
 // Some kind of default settings, might be overridden in ::init
 StartMenuScreen::StartMenuScreen()
-:	bHost(    2, 0, 0, 160, 24, "Start Game"),
-	bJoin(    3, 0, 0, 160, 24, "Join Game"),
-	bOptions( 4, 0, 0, 160, 24, "Options"),
+:	bHost(    2, 0, 0, 160, 24, "开始游戏"),
+	bJoin(    3, 0, 0, 160, 24, "加入游戏"),
+	bOptions( 4, 0, 0, 160, 24, "选项"),
 	bQuit(    5, "")
 {
 }
@@ -76,7 +76,7 @@ void StartMenuScreen::init()
 	std::string _username = minecraft->options.getStringValue(OPTIONS_USERNAME);
 	if (_username.empty()) _username = "unknown";
 
-	username = "Username: " + _username;
+	username = "用户名：" + _username;
 
 	#ifdef DEMO_MODE
 	#ifdef __APPLE__

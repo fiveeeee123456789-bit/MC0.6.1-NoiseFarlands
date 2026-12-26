@@ -32,7 +32,7 @@ OptionsScreen::~OptionsScreen() {
 
 void OptionsScreen::init() {
 	m_backgroundTexture = minecraft->textures->loadTexture("gui/setting_background.png");
-	bHeader = new Touch::THeader(0, "Options");
+	bHeader = new Touch::THeader(0, "选项");
 	btnClose = new ImageButton(1, "");
 	ImageDef def;
 	def.name = "gui/touchgui.png";
@@ -41,14 +41,14 @@ void OptionsScreen::init() {
 	def.setSrc(IntRectangle(150, 0, (int)def.width, (int)def.height));
 	btnClose->setImageDef(def, true);
 
-	categoryButtons.push_back(new Touch::TButton(2, "General"));
-	categoryButtons.push_back(new Touch::TButton(3, "Game"));
-	categoryButtons.push_back(new Touch::TButton(4, "Controls"));
-	categoryButtons.push_back(new Touch::TButton(5, "Graphics"));
-	categoryButtons.push_back(new Touch::TButton(6, "Tweaks"));
-	categoryButtons.push_back(new Touch::TButton(7, "World"));
+	categoryButtons.push_back(new Touch::TButton(2, "常规"));
+	categoryButtons.push_back(new Touch::TButton(3, "游戏"));
+	categoryButtons.push_back(new Touch::TButton(4, "控制"));
+	categoryButtons.push_back(new Touch::TButton(5, "画面"));
+	categoryButtons.push_back(new Touch::TButton(6, "调整"));
+	categoryButtons.push_back(new Touch::TButton(7, "世界"));
 
-	btnCredits = new Touch::TButton(11, "Credits");
+	btnCredits = new Touch::TButton(11, "制作名单");
 
 	buttons.push_back(bHeader);
 	buttons.push_back(btnClose);

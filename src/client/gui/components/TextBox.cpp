@@ -83,8 +83,11 @@ void TextBox::render(Minecraft* minecraft, int xm, int ym) {
 
     // 超长时只显示末尾部分，不再使用 glScissor
     std::string shown = text;
-    while (!shown.empty() && minecraft->font->width(shown + "_") > width - 4)
-        shown.erase(0, 1);
+    while (!shown.empty() && minecraft->font->width(shown + "_") > width - 4) {
+        size_t next = 0;
+        Font::nextCodepoint(shown, next);   // 按整个字符删除，避免截断中文
+        shown.erase(0, next);
+    }
     if (focused && blink) shown += '_';
     drawString(minecraft->font, shown, x + 2, _y, 0xffffffff);
 }

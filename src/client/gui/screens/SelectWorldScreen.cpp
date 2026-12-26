@@ -225,9 +225,9 @@ void WorldSelectionList::tweenInited() {
 // Select World Screen
 //
 SelectWorldScreen::SelectWorldScreen()
-:	bDelete (1, "Delete"),
-	bCreate (2, "Create new"),
-	bBack   (3, "Back"),
+:	bDelete (1, "删除"),
+	bCreate (2, "新建"),
+	bBack   (3, "返回"),
 	bWorldView(4, ""),
 	worldsList(NULL),
 	_hasStartedLevel(false)
@@ -378,7 +378,7 @@ void SelectWorldScreen::render( int xm, int ym, float a )
 	//Performance::watches.get("sws-screen").stop();
 
 	//Performance::watches.get("sws-string").start();
-	drawCenteredString(minecraft->font, "Select world", width / 2, 8, 0xffffffff);
+	drawCenteredString(minecraft->font, "选择世界", width / 2, 8, 0xffffffff);
 	//Performance::watches.get("sws-string").stop();
 
 	//Performance::watches.get("sws-full").stop();
@@ -450,9 +450,9 @@ void SelectWorldScreen::keyPressed( int eventKey )
 // Delete World Screen
 //
 DeleteWorldScreen::DeleteWorldScreen(const LevelSummary& level)
-:	ConfirmScreen(NULL, "Are you sure you want to delete this world?",
-						"'" + level.name + "' will be lost forever!",
-						"Delete", "Cancel", 0),
+:	ConfirmScreen(NULL, "确定要删除这个世界吗？",
+						"'" + level.name + "' 将永久消失！",
+						"删除", "取消", 0),
 	_level(level)
 {
 	tabButtonIndex = 1;

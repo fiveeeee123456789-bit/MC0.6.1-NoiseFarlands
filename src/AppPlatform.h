@@ -138,6 +138,7 @@ public:
 	virtual void showTextInput(const std::string& initial) {}
 	virtual void hideTextInput() {}
 	virtual std::string getTextInput() { return ""; }
+	virtual std::vector<int> renderGlyph(int codepoint) { return std::vector<int>(); }
 	virtual bool isKeyboardVisible() {return keyboardVisible;}
 protected:
 	bool keyboardVisible;

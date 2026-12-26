@@ -14,9 +14,9 @@
 #include "../components/Button.h"
 
 #if defined(__APPLE__)
-    static const std::string demoVersionString("Not available in the Lite version");
+    static const std::string demoVersionString("精简版中不可用");
 #else
-    static const std::string demoVersionString("Not available in the demo version");
+    static const std::string demoVersionString("试玩版中不可用");
 #endif
 
 IngameBlockSelectionScreen::IngameBlockSelectionScreen() 
@@ -26,7 +26,7 @@ IngameBlockSelectionScreen::IngameBlockSelectionScreen()
 	InventoryRows(1),
 	InventoryCols(1),
 	InventorySize(1),
-	bArmor(1, "Armor")
+	bArmor(1, "盔甲")
 {
 }
 

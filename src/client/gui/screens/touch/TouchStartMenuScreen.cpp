@@ -27,9 +27,9 @@ namespace Touch {
 
 // Some kind of default settings, might be overridden in ::init
 StartMenuScreen::StartMenuScreen()
-:	bHost(    2, "Start Game"),
-	bJoin(    3, "Join Game"),
-	bOptions( 4, "Options"),
+:	bHost(    2, "开始游戏"),
+	bJoin(    3, "加入游戏"),
+	bOptions( 4, "选项"),
 	bQuit(    5, ""),
     m_backgroundTexture(Textures::InvalidId)   // <--- 加上这行
 {
@@ -90,7 +90,7 @@ void StartMenuScreen::init()
 	std::string _username = minecraft->options.getStringValue(OPTIONS_USERNAME);
 	if (_username.empty()) _username = "unknown";
 
-	username = "Username: " + _username;
+	username = "用户名：" + _username;
 
 	#ifdef DEMO_MODE
         #ifdef __APPLE__

@@ -96,7 +96,7 @@ void NinecraftApp::init()
 #ifndef STANDALONE_SERVER
 	initGLStates();
 	Tesselator::instance.init();
-	I18n::loadLanguage(platform(), "en_US");
+	I18n::loadLanguage(platform(), "zh_CN");
 #endif
 
 	if (!externalStoragePath.empty()) {

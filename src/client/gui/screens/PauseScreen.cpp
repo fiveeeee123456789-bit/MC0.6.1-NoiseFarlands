@@ -49,17 +49,17 @@ PauseScreen::~PauseScreen() {
 
 void PauseScreen::init() {
 	if (/* minecraft->useTouchscreen() */ true) {
-		bContinue = new Touch::TButton(1, "Back to game");
-		bOptions = new Touch::TButton(5, "Options");
-		bQuit = new Touch::TButton(2, "Quit to title");
-		bQuitAndSaveLocally = new Touch::TButton(3, "Quit and copy map");
+		bContinue = new Touch::TButton(1, "返回游戏");
+		bOptions = new Touch::TButton(5, "选项");
+		bQuit = new Touch::TButton(2, "退出到标题");
+		bQuitAndSaveLocally = new Touch::TButton(3, "退出并复制地图");
 		bServerVisibility = new Touch::TButton(4, "");
 //		bThirdPerson = new Touch::TButton(5, "Toggle 3:rd person view");
 	} else {
-		bContinue = new Button(1, "Back to game");
-		bOptions = new Button(5, "Options");
-		bQuit = new Button(2, "Quit to title");
-		bQuitAndSaveLocally = new Button(3, "Quit and copy map");
+		bContinue = new Button(1, "返回游戏");
+		bOptions = new Button(5, "选项");
+		bQuit = new Button(2, "退出到标题");
+		bQuitAndSaveLocally = new Button(3, "退出并复制地图");
 		bServerVisibility = new Button(4, "");
 //		bThirdPerson = new Button(5, "Toggle 3:rd person view");
 	}
@@ -151,7 +151,7 @@ void PauseScreen::render(int xm, int ym, float a) {
 	//	drawString(font, "Saving level..", 8, height - 16, br << 16 | br << 8 | br);
 	//}
 
-	drawCenteredString(font, "Game menu", width / 2, 24, 0xffffff);
+	drawCenteredString(font, "游戏菜单", width / 2, 24, 0xffffff);
 
 	super::render(xm, ym, a);
 }
@@ -196,6 +196,6 @@ void PauseScreen::updateServerVisibilityText()
 
 	ServerSideNetworkHandler* ss = (ServerSideNetworkHandler*) minecraft->netCallback;
 	bServerVisibility->msg = ss->allowsIncomingConnections()?
-		"Server is visible"
-	:   "Server is invisible";
+		"服务器可见"
+	:   "服务器不可见";
 }

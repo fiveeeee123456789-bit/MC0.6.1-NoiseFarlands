@@ -5,8 +5,8 @@
 #include "../../../network/RakNetInstance.h"
 
 JoinGameScreen::JoinGameScreen()
-:	bJoin(  2, "Join Game"),
-	bBack(  3, "Back"),
+:	bJoin(  2, "加入游戏"),
+	bBack(  3, "返回"),
 	gamesList(NULL)
 {
 	bJoin.active = false;
@@ -145,9 +145,9 @@ void JoinGameScreen::render( int xm, int ym, float a )
 
 	if (hasNetwork) {
 #ifdef RPI
-		std::string s = "Scanning for Local Network Games...";
+		std::string s = "正在搜索局域网游戏…";
 #else
-		std::string s = "Scanning for WiFi Games...";
+		std::string s = "正在搜索 WiFi 游戏…";
 #endif
 		drawCenteredString(minecraft->font, s, width / 2, 8, 0xffffffff);
 
@@ -158,7 +158,7 @@ void JoinGameScreen::render( int xm, int ym, float a )
 		int n = ((int)(5.5f * getTimeS()) % 4);
 		drawCenteredString(minecraft->font, spinnerTexts[n], spinnerX, 8, 0xffffffff);
 	} else {
-		std::string s = "WiFi is disabled";
+		std::string s = "WiFi 未开启";
 		const int yy = height / 2 - 8;
 		drawCenteredString(minecraft->font, s, width / 2, yy, 0xffffffff);
 	}

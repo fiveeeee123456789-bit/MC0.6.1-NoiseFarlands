@@ -582,6 +582,17 @@ public:
 		env->DeleteLocalRef(s);
 		return out;
 	}
+	virtual std::vector<int> renderGlyph(int codepoint) {
+		if (!_isInited) return std::vector<int>();
+		JVMAttacher ta(_vm);
+		JNIEnv* env = ta.getEnv();
+		jmethodID m = env->GetMethodID(_activityClass, "renderGlyph", "(I)[I");
+		jintArray a = (jintArray)env->CallObjectMethod(instance, m, codepoint);
+		std::vector<int> out(env->GetArrayLength(a));
+		env->GetIntArrayRegion(a, 0, (jsize)out.size(), (jint*)&out[0]);
+		env->DeleteLocalRef(a);
+		return out;
+	}
 	virtual void showKeyboard(bool bShow) {
 		if (!_isInited) return;
 

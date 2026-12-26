@@ -20,6 +20,9 @@ std::string ChooseLevelScreen::getUniqueLevelName( const std::string& level ) {
 		Set.insert(levels[i].id);
 
 	std::string s = level;
+	// 名称会用作文件夹名，去掉路径分隔符
+	for (size_t i = 0; i < s.size(); ++i)
+		if (s[i] == '/' || s[i] == '\\') s[i] = '_';
 	while ( Set.find(s) != Set.end() )
 		s += "-";
 	return s;

@@ -39,33 +39,33 @@ void DebugScreen::init()
         addDigitButton(i);
 
     // 后退按钮
-    Button* backBtn = new Button(ACT_BACK, "< Back");
+    Button* backBtn = new Button(ACT_BACK, "< 返回");
     buttons.push_back(backBtn);
     extraButtons.push_back(backBtn);
 
     // 额外功能按钮
     Button* b;
-    b = new Button(ACT_HEAL_RESET, "Heal"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_TOGGLE_GAMEMODE, "Gamemode"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_ADVANCE_TIME, "Time +"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_OPEN_ARMOR, "Armor"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_HURT_RELOAD, "Hurt+Reload"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_SPAWN_MOB, "Spawn Mob"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_MASSACRE, "Kill All"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_REFILL_INV, "Refill Inv"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_PRERENDER, "PreRender"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_DROP_INV, "Drop All"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_TOGGLE_DIFFICULTY, "Toggle Diff"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_TOGGLE_3RDPERSON, "3rd Person"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_SPEEDUP, "Speed Up"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_NOPVP, "No PvP"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_NOPVM, "No PvM"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_NOMVP, "No MvP"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_IMMUTABLE, "Immutable"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_NAMETAGS, "NameTags"); buttons.push_back(b); extraButtons.push_back(b);
-    b = new Button(ACT_PARTICLES, "Particles"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_HEAL_RESET, "回血"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_TOGGLE_GAMEMODE, "游戏模式"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_ADVANCE_TIME, "时间 +"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_OPEN_ARMOR, "盔甲"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_HURT_RELOAD, "受伤+重载"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_SPAWN_MOB, "生成生物"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_MASSACRE, "清除全部"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_REFILL_INV, "补满物品"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_PRERENDER, "预渲染"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_DROP_INV, "全部丢弃"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_TOGGLE_DIFFICULTY, "切换难度"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_TOGGLE_3RDPERSON, "第三人称"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_SPEEDUP, "加速"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_NOPVP, "禁用 PvP"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_NOPVM, "禁用 PvM"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_NOMVP, "禁用 MvP"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_IMMUTABLE, "不可修改"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_NAMETAGS, "名牌"); buttons.push_back(b); extraButtons.push_back(b);
+    b = new Button(ACT_PARTICLES, "粒子"); buttons.push_back(b); extraButtons.push_back(b);
 
-    Button* closeBtn = new Button(99, "Close");
+    Button* closeBtn = new Button(99, "关闭");
     buttons.push_back(closeBtn);
 
     passEvents = false;
@@ -146,7 +146,7 @@ void DebugScreen::setupPositions()
 void DebugScreen::render(int xm, int ym, float a)
 {
     fill(0, 0, width, height, 0x30000000);
-    drawCenteredString(mc->font, "Debug Panel", width / 2, 20, 0xFFFFFFFF);
+    drawCenteredString(mc->font, "调试面板", width / 2, 20, 0xFFFFFFFF);
     Screen::render(xm, ym, a);
 }
 

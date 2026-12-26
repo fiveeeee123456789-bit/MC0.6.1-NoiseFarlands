@@ -14,6 +14,8 @@ public:
     void init();
     void render(int xm, int ym, float a);
     void tick();
+    virtual void removed();
+    virtual void mouseClicked(int x, int y, int buttonNum);
 
     virtual bool renderGameBehind() { return true; }
     virtual bool isInGameScreen()   { return true; }

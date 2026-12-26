@@ -165,7 +165,7 @@ if (!minecraft->screen) {
     // 半透明背景
     fillGradient(x0, y0, x1, y1, 0x800044FF, 0x800022AA);
     // 文字
-    const char* label = "Debug";
+    const char* label = "调试";
     Font* font = minecraft->font;
     float tx = (x0 + x1 - font->width(label)) / 2.0f;
     float ty = (y0 + y1 - font->lineHeight) / 2.0f;
@@ -348,6 +348,8 @@ void Gui::addMessage(const std::string& _string) {
 		while (i < string.length() && minecraft->font->width(string.substr(0, i + 1)) <= MAX_MESSAGE_WIDTH) {
 			i++;
 		}
+		// 不要从一个汉字中间断行
+		while (i > 1 && ((unsigned char)string[i] & 0xC0) == 0x80) i--;
 		addMessage(string.substr(0, i));
 		string = string.substr(i);
 	}
@@ -374,7 +376,7 @@ void Gui::clearMessages() {
 }
 
 void Gui::setNowPlaying(const std::string& string) {
-	overlayMessageString = "Now playing: " + string;
+	overlayMessageString = "正在播放：" + string;
 	overlayMessageTime = 20 * 3;
 	animateOverlayMessageColor = true;
 }
@@ -1228,7 +1230,7 @@ void Gui::renderPlayerList(Font* font, int screenWidth, int screenHeight) {
 
 	// player count title
 	std::ostringstream titleStream;
-	titleStream << "Players (" << playerNames.size() << ")";
+	titleStream << "玩家（" << playerNames.size() << ")";
 	std::string titleText = titleStream.str();
 	float titleWidth = font->width(titleText);
 

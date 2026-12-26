@@ -62,9 +62,9 @@ void AvailableGamesList::renderItem( int i, int x, int y, int h, Tesselator& t )
 // Join Game screen
 //
 JoinGameScreen::JoinGameScreen()
-:	bJoin(  2, "Join Game"),
-	bBack(  3, "Back"),
-	bJoinByIp(4, "Join By IP"),
+:	bJoin(  2, "加入游戏"),
+	bBack(  3, "返回"),
+	bJoinByIp(4, "通过 IP 加入"),
 	bHeader(0, ""),
 	gamesList(NULL)
 {
@@ -224,7 +224,7 @@ void JoinGameScreen::render( int xm, int ym, float a )
 	const int baseX = bHeader.x + bHeader.width / 2;
 
 	if (hasNetwork) {
-		std::string s = "Scanning for WiFi Games...";
+		std::string s = "正在搜索 WiFi 游戏…";
 		drawCenteredString(minecraft->font, s, baseX, 8, 0xffffffff);
 
 		const int textWidth = minecraft->font->width(s);
@@ -234,7 +234,7 @@ void JoinGameScreen::render( int xm, int ym, float a )
 		int n = ((int)(5.5f * getTimeS()) % 4);
 		drawCenteredString(minecraft->font, spinnerTexts[n], spinnerX, 8, 0xffffffff);
 	} else {
-		drawCenteredString(minecraft->font, "WiFi is disabled", baseX, 8, 0xffffffff);
+		drawCenteredString(minecraft->font, "WiFi 未开启", baseX, 8, 0xffffffff);
 	}
 }
 

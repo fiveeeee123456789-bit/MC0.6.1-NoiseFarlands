@@ -1,4 +1,5 @@
 #include "ConsoleScreen.h"
+#include "../../../AppPlatform.h"
 #include "../Gui.h"
 #include "../../Minecraft.h"
 #include "../../player/LocalPlayer.h"
@@ -23,6 +24,18 @@ ConsoleScreen::ConsoleScreen()
 
 void ConsoleScreen::init()
 {
+    minecraft->platform()->showTextInput(_input);
+}
+
+void ConsoleScreen::removed()
+{
+    minecraft->platform()->hideTextInput();
+}
+
+void ConsoleScreen::mouseClicked(int x, int y, int buttonNum)
+{
+    // 键盘被收起后，点一下屏幕重新弹出
+    minecraft->platform()->showTextInput(_input);
 }
 
 void ConsoleScreen::tick()
@@ -38,27 +51,16 @@ bool ConsoleScreen::handleBackEvent(bool /*isDown*/)
 
 void ConsoleScreen::keyPressed(int eventKey) {
     if (eventKey == Keyboard::KEY_ESCAPE) {
-        if (!_input.empty()) {
-            _input.clear();            // 先清空输入
-            return;
-        }
-        minecraft->setScreen(NULL);   // 输入为空时才关闭
-        return;
-    // ... 其余代码不变
+        minecraft->setScreen(NULL);
     } else if (eventKey == Keyboard::KEY_RETURN) {
+        _input = minecraft->platform()->getTextInput();
         execute();
-    } else if (eventKey == Keyboard::KEY_BACKSPACE) {
-        if (!_input.empty())
-            _input.erase(_input.size() - 1, 1);
-    } else {
-        super::keyPressed(eventKey);
     }
+    // 删除、输入由系统输入框处理
 }
 
 void ConsoleScreen::charPressed(char inputChar)
 {
-    if (inputChar >= 32 && inputChar < 127)
-        _input += inputChar;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,7 +125,7 @@ std::string ConsoleScreen::processCommand(const std::string& raw)
     if (args.empty()) return "";
 
     Level* level = minecraft->level;
-    if (!level) return "No level loaded.";
+    if (!level) return "尚未载入世界。";
 
     
 
@@ -143,7 +145,7 @@ std::string ConsoleScreen::processCommand(const std::string& raw)
             long newTime = level->getTime() + delta;
             level->setTime(newTime);
             std::ostringstream out;
-            out << "Set the time to " << (newTime % Level::TICKS_PER_DAY);
+            out << "时间已设为 " << (newTime % Level::TICKS_PER_DAY);
             return out.str();
         }
 
@@ -162,7 +164,7 @@ std::string ConsoleScreen::processCommand(const std::string& raw)
                 bool numeric = true;
                 for (char c : val)
                     if (!std::isdigit((unsigned char)c)) { numeric = false; break; }
-                if (!numeric) return std::string("Unknown value: ") + val;
+                if (!numeric) return std::string("未知的值：") + val;
                 t = std::atol(val.c_str());
             }
 
@@ -171,7 +173,7 @@ std::string ConsoleScreen::processCommand(const std::string& raw)
             long newTime  = dayCount * Level::TICKS_PER_DAY + (t % Level::TICKS_PER_DAY);
             level->setTime(newTime);
             std::ostringstream out;
-            out << "Set the time to " << t;
+            out << "时间已设为 " << t;
             return out.str();
         }
 
@@ -185,10 +187,10 @@ std::string ConsoleScreen::processCommand(const std::string& raw)
             long day     = total / Level::TICKS_PER_DAY;
 
             std::ostringstream out;
-            if      (what == "daytime")  { out << "The time of day is " << daytime; }
-            else if (what == "gametime") { out << "The game time is "   << total;   }
-            else if (what == "day")      { out << "The day is "         << day;     }
-            else return std::string("Unknown query: ") + what;
+            if      (what == "daytime")  { out << "当天时间：" << daytime; }
+            else if (what == "gametime") { out << "游戏总时间："   << total;   }
+            else if (what == "day")      { out << "当前天数："         << day;     }
+            else return std::string("未知的查询：") + what;
             return out.str();
         }
 
@@ -203,7 +205,7 @@ std::string ConsoleScreen::processCommand(const std::string& raw)
            "/help - Show this help";
 } else if (args[0] == "noclip") {
     if (args.size() < 2) return "Usage: /noclip <true|false>";
-    if (!level) return "No level loaded.";
+    if (!level) return "尚未载入世界。";
 
     bool enable;
     if (args[1] == "true")        enable = true;
@@ -211,7 +213,7 @@ std::string ConsoleScreen::processCommand(const std::string& raw)
     else                          return "Usage: /noclip <true|false>";
 
     Player* player = minecraft->player;
-    if (!player) return "No local player.";
+    if (!player) return "没有本地玩家。";
 
     static bool savedFlying = false;
     static bool savedInvul = false;
@@ -244,11 +246,11 @@ std::string ConsoleScreen::processCommand(const std::string& raw)
     }
 
     std::ostringstream out;
-    out << "Noclip mode " << (enable ? "enabled" : "disabled");
+    out << "穿墙模式" << (enable ? "已开启" : "已关闭");
     return out.str();
 }
 
-    return std::string("Unknown command: /") + args[0];
+    return std::string("未知指令：/") + args[0];
 }
 
 // ---------------------------------------------------------------------------
@@ -273,6 +275,7 @@ void ConsoleScreen::render(int /*xm*/, int /*ym*/, float /*a*/)
     fill(boxX1 - 1, boxY,          boxX1,     boxY + boxH, 0xff808080);
 
     // Input text + blinking cursor
+    _input = minecraft->platform()->getTextInput();
     std::string displayed = _input;
     if ((_cursorBlink / 10) % 2 == 0)
         displayed += '_';

@@ -48,7 +48,7 @@ ArmorScreen::ArmorScreen():
 	btnArmor2(2),
 	btnArmor3(3),
 	btnClose(4, ""),
-	bHeader (5, "Armor"),
+	bHeader (5, "盔甲"),
 	guiBackground(NULL),
 	guiSlot(NULL),
 	guiPaneFrame(NULL),

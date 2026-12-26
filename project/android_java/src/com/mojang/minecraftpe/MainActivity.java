@@ -654,11 +654,10 @@ public class MainActivity extends Activity {
         _input = new EditText(this);
         _input.setSingleLine(true);
         _input.setAlpha(0f);
-        _input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        // 普通文本类型：使用用户自己的系统输入法（密码类型会弹出安全键盘）
+        _input.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
         _input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-        // 游戏字体只支持 ASCII，长度上限 256
+        // 过滤控制字符和 emoji（代理对），长度上限 256
         _input.setFilters(new android.text.InputFilter[] {
             new android.text.InputFilter.LengthFilter(256),
             new android.text.InputFilter() {
@@ -667,7 +666,7 @@ public class MainActivity extends Activity {
                     StringBuilder out = new StringBuilder();
                     for (int i = start; i < end; i++) {
                         char c = s.charAt(i);
-                        if (c >= 32 && c < 127) out.append(c);
+                        if (c >= 32 && c != 127 && !Character.isSurrogate(c)) out.append(c);
                     }
                     return out.length() == end - start ? null : out.toString();
                 }
@@ -689,6 +688,21 @@ public class MainActivity extends Activity {
             }
         });
         addContentView(_input, new LayoutParams(1, 1));
+    }
+
+    // 把一个字符画成 32x32 位图给游戏字体使用；[0] 是字宽，其余是像素
+    public int[] renderGlyph(int codepoint) {
+        Bitmap bmp = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xffffffff);
+        p.setTextSize(28);
+        String s = String.valueOf((char) codepoint);
+        new android.graphics.Canvas(bmp).drawText(s, 0, 27, p);
+        int[] out = new int[1 + 32 * 32];
+        out[0] = Math.min(32, (int) Math.ceil(p.measureText(s)));
+        bmp.getPixels(out, 1, 32, 0, 0, 32, 32);
+        bmp.recycle();
+        return out;
     }
 
     private AlertDialog mDialog;

@@ -7,8 +7,8 @@
 #include "../../../AppPlatform.h"
 
 UsernameScreen::UsernameScreen()
-:   _btnDone(0, "Done"),
-    tUsername(0, "Username"),
+:   _btnDone(0, "完成"),
+    tUsername(0, "用户名"),
     _cursorBlink(0)
 {
 }
@@ -87,12 +87,12 @@ void UsernameScreen::render(int xm, int ym, float a)
     int cy = height / 2;
 
     // Title
-    drawCenteredString(font, "Enter your username", cx, cy - 70, 0xffffffff);
+    drawCenteredString(font, "请输入用户名", cx, cy - 70, 0xffffffff);
 
     // Subtitle
-    drawCenteredString(font, "Please choose a username so others can easily", cx, cy - 52, 0xffaaaaaa);
-    drawCenteredString(font, "identify you in chat. Don't worry, you can", cx, cy - 40, 0xffaaaaaa);
-    drawCenteredString(font, "change it anytime.", cx, cy - 28, 0xffaaaaaa);
+    drawCenteredString(font, "请设置一个用户名，方便其他玩家", cx, cy - 52, 0xffaaaaaa);
+    drawCenteredString(font, "在聊天中认出你。以后可以", cx, cy - 40, 0xffaaaaaa);
+    drawCenteredString(font, "随时修改。", cx, cy - 28, 0xffaaaaaa);
 
     // // Hint below box
     // drawCenteredString(font, "Max 16 characters", cx, cy + 20, 0xff808080);
