@@ -536,60 +536,27 @@ void GameRenderer::bobView(float a) {
 }
 
 void GameRenderer::setupFog(int i) {
-    // 1. 统一设置雾颜色（淡蓝复古风，fr/fg/fb 已在 setupClearColor 中计算）
     GLfloat fogColor[4] = { fr, fg, fb, 1.0f };
     glFogfv(GL_FOG_COLOR, fogColor);
 
     Mob* player = mc->cameraTargetPlayer;
-	bool isEnd = dynamic_cast<TheEndLevelSource*>(mc->level->getChunkSource()) != nullptr;
 
-    if (isEnd) {
-        // 末地迷雾：远距离线性雾
-        glFogx(GL_FOG_MODE, GL_LINEAR);
-        glFogf(GL_FOG_START, 0.0f);
-        glFogf(GL_FOG_END, renderDistance * 0.5f);  // 比主世界更近的雾
-        
-        GLfloat endFog[4] = { 0x0B/255.0f, 0x08/255.0f, 0x0C/255.0f, 1.0f };
-        glFogfv(GL_FOG_COLOR, endFog);
-        return;  // 跳过水体/岩浆雾判断
-    }
-    // ... 原有液体雾逻辑
-
-    if (player->isUnderLiquid(Material::water)) {
-    bool isEnd = dynamic_cast<TheEndLevelSource*>(mc->level->getChunkSource()) != nullptr;
-    if (isEnd) {
-        GLfloat endWaterFog[4] = { 0x62/255.0f, 0x52/255.0f, 0x9E/255.0f, 1.0f };
-        glFogx(GL_FOG_MODE, GL_EXP);
-        glFogf(GL_FOG_DENSITY, 0.08f);
-        glFogfv(GL_FOG_COLOR, endWaterFog);
-    } else {
-        // 原有主世界水体雾
-        glFogx(GL_FOG_MODE, GL_EXP);
-        glFogf(GL_FOG_DENSITY, 0.08f);
-        GLfloat waterFog[4] = { 0.02f, 0.02f, 0.3f, 1.0f };
-        glFogfv(GL_FOG_COLOR, waterFog);
-    }
-	} 
-    if (player->isUnderLiquid(Material::lava)) {
-        // 熔岩：浓密指数雾，颜色偏红
+    if (i >= 0 && player->isUnderLiquid(Material::lava)) {
+        // 保留熔岩内的遮挡
+        GLfloat lavaFog[4] = { 0.6f, 0.1f, 0.0f, 1.0f };
         glFogx(GL_FOG_MODE, GL_EXP);
         glFogf(GL_FOG_DENSITY, 1.5f);
-        GLfloat lavaFog[4] = { 0.6f, 0.1f, 0.0f, 1.0f };
         glFogfv(GL_FOG_COLOR, lavaFog);
     } else {
-        // 地面/天空：线性雾，距离仿 Beta 1.7.3（雾起近、全遮蔽点稍远）
         glFogx(GL_FOG_MODE, GL_LINEAR);
-        glFogf(GL_FOG_START, renderDistance * 0.25f);  // 比原版 0.6f 近很多，复古短视距感
-        glFogf(GL_FOG_END,   renderDistance * 1.0f);
-
-        // 天空渲染时（i < 0），雾从 0 开始，确保天空底部也有雾
         if (i < 0) {
+            // 仅天空：保留地平线渐变
             glFogf(GL_FOG_START, 0.0f);
-            glFogf(GL_FOG_END,   renderDistance * 1.2f);
-        }
-        // 如果维度是雾天，雾直接覆盖全部
-        if (mc->level->dimension->foggy) {
-            glFogf(GL_FOG_START, 0.0f);
+            glFogf(GL_FOG_END, renderDistance * 1.2f);
+        } else {
+            // 地形/实体/云：雾推到可视距离之外
+            glFogf(GL_FOG_START, renderDistance * 100.0f);
+            glFogf(GL_FOG_END, renderDistance * 101.0f);
         }
     }
 
@@ -947,7 +914,7 @@ void GameRenderer::prepareAndRenderClouds( LevelRenderer* levelRenderer, float a
 	gluPerspective(_setupCameraFov = getFov(a, true), mc->width / (float) mc->height, 2, renderDistance * 512);
 	glMatrixMode(GL_MODELVIEW);
 	glPushMatrix2();
-	setupFog(0);
+	setupFog(-1);
 	glDepthMask(false);
 	glEnable2(GL_FOG);
 	
@@ -960,6 +927,7 @@ void GameRenderer::prepareAndRenderClouds( LevelRenderer* levelRenderer, float a
 levelRenderer->renderSky(a);   // 这一行搞定全部
 	glEnable(GL_DEPTH_TEST);
 glDepthFunc(GL_LEQUAL);
+	setupFog(0);
 	levelRenderer->renderClouds(a);
 	
 	glDisable2(GL_FOG);

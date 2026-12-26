@@ -552,6 +552,36 @@ public:
 		showKeyboard(false);
 		super::hideKeyboard();
 	}
+	virtual void showTextInput(const std::string& initial) {
+		if (!_isInited) return;
+		JVMAttacher ta(_vm);
+		JNIEnv* env = ta.getEnv();
+		jmethodID m = env->GetMethodID(_activityClass, "showTextInput", "(Ljava/lang/String;)V");
+		jstring s = env->NewStringUTF(initial.c_str());
+		env->CallVoidMethod(instance, m, s);
+		env->DeleteLocalRef(s);
+		keyboardVisible = true;
+	}
+	virtual void hideTextInput() {
+		if (!_isInited) return;
+		JVMAttacher ta(_vm);
+		JNIEnv* env = ta.getEnv();
+		jmethodID m = env->GetMethodID(_activityClass, "hideTextInput", "()V");
+		env->CallVoidMethod(instance, m);
+		keyboardVisible = false;
+	}
+	virtual std::string getTextInput() {
+		if (!_isInited) return "";
+		JVMAttacher ta(_vm);
+		JNIEnv* env = ta.getEnv();
+		jmethodID m = env->GetMethodID(_activityClass, "getTextInput", "()Ljava/lang/String;");
+		jstring s = (jstring)env->CallObjectMethod(instance, m);
+		const char* c = env->GetStringUTFChars(s, NULL);
+		std::string out(c);
+		env->ReleaseStringUTFChars(s, c);
+		env->DeleteLocalRef(s);
+		return out;
+	}
 	virtual void showKeyboard(bool bShow) {
 		if (!_isInited) return;
 

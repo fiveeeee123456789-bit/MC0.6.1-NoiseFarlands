@@ -620,6 +620,77 @@ public class MainActivity extends Activity {
     	_soundPlayer.play(s, volume, rate);
     }
 
+    // ---- 游戏内文本输入：隐藏的 EditText 接收输入法内容 ----
+    private EditText _input;
+    private volatile String _inputValue = "";
+
+    public void showTextInput(final String initial) {
+        _inputValue = initial;
+        runOnUiThread(new Runnable() { public void run() {
+            if (_input == null) createTextInput();
+            _input.setText(initial);
+            _input.setSelection(_input.length());
+            _input.requestFocus();
+            imm().restartInput(_input);
+            imm().showSoftInput(_input, 0);
+        }});
+    }
+
+    public void hideTextInput() {
+        runOnUiThread(new Runnable() { public void run() {
+            if (_input == null) return;
+            imm().hideSoftInputFromWindow(_input.getWindowToken(), 0);
+            _input.clearFocus();
+        }});
+    }
+
+    public String getTextInput() { return _inputValue; }
+
+    private android.view.inputmethod.InputMethodManager imm() {
+        return (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+    }
+
+    private void createTextInput() {
+        _input = new EditText(this);
+        _input.setSingleLine(true);
+        _input.setAlpha(0f);
+        _input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        _input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        // 游戏字体只支持 ASCII，长度上限 256
+        _input.setFilters(new android.text.InputFilter[] {
+            new android.text.InputFilter.LengthFilter(256),
+            new android.text.InputFilter() {
+                public CharSequence filter(CharSequence s, int start, int end,
+                        android.text.Spanned d, int ds, int de) {
+                    StringBuilder out = new StringBuilder();
+                    for (int i = start; i < end; i++) {
+                        char c = s.charAt(i);
+                        if (c >= 32 && c < 127) out.append(c);
+                    }
+                    return out.length() == end - start ? null : out.toString();
+                }
+            }
+        });
+        _input.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) { _inputValue = e.toString(); }
+        });
+        _input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            public boolean onEditorAction(TextView v, int action, KeyEvent ev) {
+                if (ev == null || ev.getAction() == KeyEvent.ACTION_DOWN) {
+                    _keyEvents.add(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+                    _keyEvents.add(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+                    hideTextInput();
+                }
+                return true;
+            }
+        });
+        addContentView(_input, new LayoutParams(1, 1));
+    }
+
     private AlertDialog mDialog;
     private final DateFormat DateFormat = new SimpleDateFormat();
 //    public EditText mTextInputWidget;
@@ -695,14 +766,11 @@ public class MainActivity extends Activity {
 		_keyEvents.clear();
     }
 	public void processPendingEvents() {
-		int i = 0;
-		while (i < _touchEvents.size())
-			handleTouchEvent(_touchEvents.get(i++));
-		i = 0;
-		while (i < _keyEvents.size())
-			handleKeyEvent(_keyEvents.get(i++));
-
-		clearPendingEvents();
+		// 逐个取出，避免处理期间新增的事件被 clear() 丢掉
+		while (!_touchEvents.isEmpty())
+			handleTouchEvent(_touchEvents.remove(0));
+		while (!_keyEvents.isEmpty())
+			handleKeyEvent(_keyEvents.remove(0));
 	}
 }
 

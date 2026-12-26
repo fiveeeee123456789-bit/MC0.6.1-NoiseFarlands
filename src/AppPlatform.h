@@ -135,6 +135,9 @@ public:
 	virtual void hideKeyboard() {
 		keyboardVisible = false;
 	}
+	virtual void showTextInput(const std::string& initial) {}
+	virtual void hideTextInput() {}
+	virtual std::string getTextInput() { return ""; }
 	virtual bool isKeyboardVisible() {return keyboardVisible;}
 protected:
 	bool keyboardVisible;

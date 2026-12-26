@@ -18,6 +18,7 @@ public:
 	TextBox(int id, const std::string& msg);
 	TextBox(int id, int x, int y, const std::string& msg);
 	TextBox(int id, int x, int y, int w, int h, const std::string& msg);
+	virtual ~TextBox();
 
 	virtual void mouseClicked(Minecraft* minecraft, int x, int y, int buttonNum);
 
@@ -27,20 +28,23 @@ public:
 	virtual void render(Minecraft* minecraft, int xm, int ym);
 
 	virtual void keyPressed(Minecraft* minecraft, int key);
-	virtual void charPressed(Minecraft* minecraft, char c);
 	virtual void tick(Minecraft* minecraft);
 
 	
 public:
 	std::string hint;
 	std::string text;
-    bool _justTypedDigit;   // 记录刚输入了数字，用于过滤误映射的退格
 	int id;
 
 	int blinkTicks;
 
 	bool focused;
 	bool blink;
+
+private:
+	void syncText(Minecraft* minecraft);
+	Minecraft* _owner;
+	static TextBox* s_active;   // 当前占用软键盘的输入框
 };
 
 #endif /*NET_MINECRAFT_CLIENT_GUI_COMPONENTS__TextBox_H__*/
