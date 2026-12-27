@@ -1,65 +1,55 @@
 #ifndef NET_MINECRAFT_CLIENT_GUI_SCREENS__OptionsScreen_H__
 #define NET_MINECRAFT_CLIENT_GUI_SCREENS__OptionsScreen_H__
 
+#include <string>
+#include <vector>
 #include "../Screen.h"
-#include "../components/Button.h"
-#include "../components/OptionsGroup.h"
-#include "client/renderer/Textures.h"   // <--- 新增，提供 TextureId 和 Textures 完整声明
+#include "../../Options.h"
 
-class ImageButton;
-class OptionsPane;
+class TextOption;
 
+// 设置页面：左侧分类，右侧可滑动列表。所有控件由本类自己绘制和处理触摸。
 class OptionsScreen: public Screen
 {
 	typedef Screen super;
-
-	void init() override;
-	void generateOptionScreens();
-
 public:
 	OptionsScreen();
 	~OptionsScreen();
 
-	void setupPositions() override;
-	void buttonClicked(Button* button) override;
-	void render(int xm, int ym, float a) override;
-	void removed() override;
-	void selectCategory(int index);
-
+	virtual void init() override;
+	virtual void render(int xm, int ym, float a) override;
+	virtual void tick() override;
+	virtual void removed() override;
+	virtual void lostFocus() override;
+	virtual void keyPressed(int eventKey) override;
 	virtual void mouseClicked(int x, int y, int buttonNum) override;
 	virtual void mouseReleased(int x, int y, int buttonNum) override;
 	virtual void mouseWheel(int dx, int dy, int xm, int ym) override;
-	virtual void keyPressed(int eventKey) override;
-	virtual void charPressed(char inputChar) override;
-	
-	virtual void tick() override;
-	virtual void lostFocus() override;
 
-// 在类定义里加个成员，避免每帧重复加载
 private:
-    TextureId m_backgroundTexture;
-	Touch::THeader* bHeader;
-	ImageButton* btnClose;
-	Button* btnCredits;
+	enum Type { TOGGLE, INT_SLIDER, FLOAT_SLIDER, TEXT, TELEPORT, CREDITS };
+	struct Row { Type type; OptionId id; std::string label; TextOption* box; };
+	enum Drag { NONE, PRESS, SCROLL, SLIDE };
 
-	std::vector<Touch::TButton*> categoryButtons;
-	std::vector<OptionsGroup*> optionPanes;
-	OptionsGroup* currentOptionsGroup;
-	int selectedCategory;
+	void addRow(int tab, OptionId id);
+	void addAction(int tab, Type type, const std::string& label);
+	void unfocus();
+	void selectTab(int tab);
+	void updateDrag();
+	void activate(int row, int x);
+	void applySlider();
+	float percentOf(const Row& r);
+	std::string valueText(const Row& r, float percent);
+	int rowAt(int x, int y) const;
+	float maxScroll() const;
+	void clampScroll();
 
-	// 滚动相关
-	float scrollOffset;
-	float maxScrollOffset;
-	float scrollVelocity;
-	float lastMouseY;
-	bool isDragging;
-	bool isScrollbarVisible;
-
-	void updateMaxScrollOffset();
-	void applyScrollLimits();
-	float getContentHeight() const;
-	bool isPointInScrollArea(int x, int y) const;
-	void transformMouseForScroll(int& x, int& y) const;
+	std::vector<Row> rows[4];
+	int tab;
+	float scroll;
+	Drag drag;
+	int dragRow, pressX, pressY;
+	float pressScroll, slidePercent;
 };
 
-#endif /*NET_MINECRAFT_CLIENT_GUI_SCREENS__OptionsScreen_H__*/
+#endif

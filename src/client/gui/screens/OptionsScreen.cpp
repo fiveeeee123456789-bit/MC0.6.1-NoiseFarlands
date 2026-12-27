@@ -1,394 +1,300 @@
 #include "OptionsScreen.h"
-#include "StartMenuScreen.h"
-#include "UsernameScreen.h"
-#include "DialogDefinitions.h"
-#include "../../Minecraft.h"
-#include "../../../AppPlatform.h"
 #include "CreditsScreen.h"
-#include "../components/ImageButton.h"
-#include "../components/OptionsGroup.h"
+#include "TeleportScreen.h"
+#include "../Font.h"
 #include "../components/TextOption.h"
-#include "../components/OptionsItem.h"
-#include "../Gui.h"
-#include "platform/input/Keyboard.h"
-#include "../../../client/renderer/Tesselator.h"   // <--- 新增，避免 Tesselator 不完整类型
-#include <cmath>
-#include <algorithm>
+#include "../../Minecraft.h"
+#include "../../Option.h"
+#include "../../renderer/gles.h"
+#include "../../sound/SoundEngine.h"
+#include "../../../locale/I18n.h"
+#include "../../../util/Mth.h"
+#include "../../../platform/input/Mouse.h"
+#include "../../../platform/input/Keyboard.h"
+#include <cstdio>
+#include <cstdlib>
+
+static const int HeaderH = 26, TabW = 66, RowH = 24, ControlW = 150, ValueW = 46;
+static const char* TabNames[4] = { "常规", "画面", "控制", "世界" };
 
 OptionsScreen::OptionsScreen()
-	: btnClose(NULL), bHeader(NULL), btnCredits(NULL), selectedCategory(0),
-	  scrollOffset(0.0f), maxScrollOffset(0.0f), scrollVelocity(0.0f),
-	  lastMouseY(0.0f), isDragging(false), isScrollbarVisible(false),
-m_backgroundTexture(Textures::InvalidId)   // <--- 加上这行
-{ }
+: tab(0), scroll(0), drag(NONE), dragRow(-1), pressX(0), pressY(0), pressScroll(0), slidePercent(0) {}
 
 OptionsScreen::~OptionsScreen() {
-	if (btnClose) delete btnClose;
-	if (bHeader) delete bHeader;
-	if (btnCredits) delete btnCredits;
-	for (auto btn : categoryButtons) delete btn;
-	for (auto pane : optionPanes) delete pane;
+	for (int t = 0; t < 4; ++t)
+		for (size_t i = 0; i < rows[t].size(); ++i) delete rows[t][i].box;
+}
+
+void OptionsScreen::addRow(int t, OptionId id) {
+	Option* opt = minecraft->options.getOpt(id);
+	if (!opt) return;
+	Row r = { TEXT, id, I18n::get(opt->getStringId()), NULL };
+	if (dynamic_cast<OptionBool*>(opt)) r.type = TOGGLE;
+	else if (dynamic_cast<OptionInt*>(opt)) r.type = INT_SLIDER;
+	else if (dynamic_cast<OptionFloat*>(opt)) r.type = FLOAT_SLIDER;
+	else if (dynamic_cast<OptionString*>(opt)) {
+		r.box = new TextOption(minecraft, id);
+		r.box->hint = "";
+		r.box->width = ControlW;
+		r.box->height = 18;
+	} else return;
+	rows[t].push_back(r);
+}
+
+void OptionsScreen::addAction(int t, Type type, const std::string& label) {
+	Row r = { type, OPTIONS_TELEPORT, label, NULL };
+	rows[t].push_back(r);
 }
 
 void OptionsScreen::init() {
-	m_backgroundTexture = minecraft->textures->loadTexture("gui/setting_background.png");
-	bHeader = new Touch::THeader(0, "选项");
-	btnClose = new ImageButton(1, "");
-	ImageDef def;
-	def.name = "gui/touchgui.png";
-	def.width = 34;
-	def.height = 26;
-	def.setSrc(IntRectangle(150, 0, (int)def.width, (int)def.height));
-	btnClose->setImageDef(def, true);
+	if (!rows[0].empty()) return;   // 尺寸变化时不重复创建
 
-	categoryButtons.push_back(new Touch::TButton(2, "常规"));
-	categoryButtons.push_back(new Touch::TButton(3, "游戏"));
-	categoryButtons.push_back(new Touch::TButton(4, "控制"));
-	categoryButtons.push_back(new Touch::TButton(5, "画面"));
-	categoryButtons.push_back(new Touch::TButton(6, "调整"));
-	categoryButtons.push_back(new Touch::TButton(7, "世界"));
+	static const OptionId general[] = { OPTIONS_USERNAME, OPTIONS_DIFFICULTY, OPTIONS_SERVER_VISIBLE,
+		OPTIONS_MUSIC_VOLUME, OPTIONS_SOUND_VOLUME };
+	static const OptionId video[] = { OPTIONS_VIEW_DISTANCE, OPTIONS_GUI_SCALE, OPTIONS_FANCY_GRAPHICS,
+		OPTIONS_AMBIENT_OCCLUSION, OPTIONS_SHOW_STATS, OPTIONS_VIEW_BOBBING, OPTIONS_THIRD_PERSON_VIEW,
+		OPTIONS_VSYNC, OPTIONS_LIMIT_FRAMERATE, OPTIONS_BAR_ON_TOP, OPTIONS_ANAGLYPH_3D,
+		OPTIONS_RENDER_DEBUG, OPTIONS_DEBUG_SCREEN_SIZE };
+	static const OptionId controls[] = { OPTIONS_SENSITIVITY, OPTIONS_INVERT_Y_MOUSE, OPTIONS_SMOOTH_CAMERA,
+		OPTIONS_AUTOJUMP, OPTIONS_ALLOW_SPRINT, OPTIONS_IS_LEFT_HANDED, OPTIONS_DESTROY_VIBRATION };
+	static const OptionId world[] = { OPTIONS_WORLD_SCALE_X, OPTIONS_WORLD_SCALE_Y, OPTIONS_WORLD_SCALE_Z,
+		OPTIONS_WORLD_OFFSET_X, OPTIONS_WORLD_OFFSET_Y, OPTIONS_WORLD_OFFSET_Z, OPTIONS_SEA_LEVEL,
+		OPTIONS_POSTPONED_FRINGE, OPTIONS_PROGRESSIVE_FARLANDS, OPTIONS_STRIPE_REPAIR,
+		OPTIONS_DISABLE_SKYGRID, OPTIONS_END_CIRCLES };
 
-	btnCredits = new Touch::TButton(11, "制作名单");
-
-	buttons.push_back(bHeader);
-	buttons.push_back(btnClose);
-	buttons.push_back(btnCredits);
-	for (auto btn : categoryButtons) {
-		buttons.push_back(btn);
-		tabButtons.push_back(btn);
-	}
-
-	generateOptionScreens();
-	selectCategory(0);
+	for (size_t i = 0; i < sizeof(general) / sizeof(general[0]); ++i) addRow(0, general[i]);
+	addAction(0, CREDITS, "制作名单");
+	for (size_t i = 0; i < sizeof(video) / sizeof(video[0]); ++i) addRow(1, video[i]);
+	for (size_t i = 0; i < sizeof(controls) / sizeof(controls[0]); ++i) addRow(2, controls[i]);
+	addAction(3, TELEPORT, "传送到坐标");
+	for (size_t i = 0; i < sizeof(world) / sizeof(world[0]); ++i) addRow(3, world[i]);
 }
 
-void OptionsScreen::setupPositions() {
-	int buttonHeight = btnClose->height;
-	btnClose->x = width - btnClose->width;
-	btnClose->y = 0;
-
-	int offsetNum = 1;
-	for (auto btn : categoryButtons) {
-		btn->x = 0;
-		btn->y = offsetNum * buttonHeight;
-		btn->selected = false;
-		offsetNum++;
-	}
-
-	bHeader->x = 0;
-	bHeader->y = 0;
-	bHeader->width = width - btnClose->width;
-	bHeader->height = btnClose->height;
-
-	if (btnCredits) {
-		btnCredits->x = width - btnCredits->width;
-		btnCredits->y = height - btnCredits->height;
-	}
-
-	for (auto pane : optionPanes) {
-		if (!categoryButtons.empty() && categoryButtons[0]) {
-			pane->x = categoryButtons[0]->width;
-			pane->y = bHeader->height;
-			pane->width = width - categoryButtons[0]->width;
-			pane->setupPositions();
-		}
-	}
-	updateMaxScrollOffset();
-	applyScrollLimits();
+void OptionsScreen::unfocus() {
+	for (size_t i = 0; i < rows[tab].size(); ++i)
+		if (rows[tab][i].box) rows[tab][i].box->loseFocus(minecraft);
 }
 
-void OptionsScreen::render(int xm, int ym, float a)
-{
-    // === 绘制自定义背景（或回退默认） ===
-    if (Textures::isTextureIdValid(m_backgroundTexture)) {
-        minecraft->textures->bind(m_backgroundTexture);
-        glColor4f(1, 1, 1, 1);
-        Tesselator& t = Tesselator::instance;
-        t.begin();
-        t.vertexUV(0,            (float)height, 0, 0, 1);
-        t.vertexUV((float)width, (float)height, 0, 1, 1);
-        t.vertexUV((float)width, 0,             0, 1, 0);
-        t.vertexUV(0,            0,             0, 0, 0);
-        t.draw();
-    } else {
-        Screen::renderBackground();   // 图片载入失败就用原版背景
-    }
-
-    // ---- 后面所有滚动区域和控件渲染保持不变 ----
-    // ... 原来 render 函数里的代码 ...
-
-	// 临时隐藏 textBoxes，避免基类重复渲染
-	std::vector<TextBox*> savedTextBoxes;
-	savedTextBoxes.swap(textBoxes);
-
-	if (currentOptionsGroup) {
-		float scale = Gui::GuiScale;
-		int logicX = currentOptionsGroup->x;
-		int logicY = currentOptionsGroup->y;
-		int logicW = currentOptionsGroup->width;
-		int bottomPadding = (btnCredits ? btnCredits->height + 5 : 0);
-		int logicH = height - logicY - bottomPadding;
-		if (logicH < 0) logicH = 0;
-
-		int scissorX = (int)(logicX * scale);
-		int scissorY = (int)(minecraft->height - ((logicY + logicH) * scale));
-		int scissorW = (int)(logicW * scale);
-		int scissorH = (int)(logicH * scale);
-
-		GLboolean wasEnabled = glIsEnabled(GL_SCISSOR_TEST);
-		GLint oldBox[4];
-		glGetIntegerv(GL_SCISSOR_BOX, oldBox);
-
-		glEnable(GL_SCISSOR_TEST);
-		glScissor(scissorX, scissorY, scissorW, scissorH);
-
-		glPushMatrix();
-		glTranslatef(0.0f, -scrollOffset, 0.0f);
-
-		// 禁用内部裁剪，防止 TextBox 文字消失
-		glDisable(GL_SCISSOR_TEST);
-
-		int xmm = (int)(xm * width / (float)minecraft->width);
-		int ymm = (int)(ym * height / (float)minecraft->height) - 1 + (int)scrollOffset;
-		currentOptionsGroup->render(minecraft, xmm, ymm);
-
-		glEnable(GL_SCISSOR_TEST);
-		glPopMatrix();
-
-		if (wasEnabled) {
-			glEnable(GL_SCISSOR_TEST);
-			glScissor(oldBox[0], oldBox[1], oldBox[2], oldBox[3]);
-		} else {
-			glDisable(GL_SCISSOR_TEST);
-		}
-	}
-
-	// 渲染其他 UI（此时 textBoxes 为空，不会重复绘制输入框）
-	super::render(xm, ym, a);
-
-	// 恢复 textBoxes，保证焦点管理和保存功能正常
-	savedTextBoxes.swap(textBoxes);
+void OptionsScreen::selectTab(int t) {
+	unfocus();
+	tab = t;
+	scroll = 0;
+	drag = NONE;
 }
 
-void OptionsScreen::removed() { }
+float OptionsScreen::maxScroll() const {
+	float m = (float)(rows[tab].size() * RowH + 8 - (height - HeaderH));
+	return m > 0 ? m : 0;
+}
 
-void OptionsScreen::buttonClicked(Button* button) {
-	if (button == btnClose) {
-		lostFocus();                 // 保存输入框
-		minecraft->options.save();
-		if (minecraft->screen)
-			minecraft->setScreen(NULL);
-		else
-			minecraft->screenChooser.setScreen(SCREEN_STARTMENU);
-	} else if (button->id >= categoryButtons[0]->id && button->id <= categoryButtons.back()->id) {
-		int idx = button->id - categoryButtons[0]->id;
-		selectCategory(idx);
-	} else if (button == btnCredits) {
-		minecraft->setScreen(new CreditsScreen());
+void OptionsScreen::clampScroll() { scroll = Mth::clamp(scroll, 0.0f, maxScroll()); }
+
+int OptionsScreen::rowAt(int x, int y) const {
+	if (x < TabW || y < HeaderH) return -1;
+	int i = (int)(y - HeaderH - 4 + scroll) / RowH;
+	return (i >= 0 && i < (int)rows[tab].size()) ? i : -1;
+}
+
+float OptionsScreen::percentOf(const Row& r) {
+	Option* opt = minecraft->options.getOpt(r.id);
+	if (r.type == INT_SLIDER) {
+		OptionInt* o = static_cast<OptionInt*>(opt);
+		return float(o->get() - o->getMin()) / (o->getMax() - o->getMin());
+	}
+	OptionFloat* o = static_cast<OptionFloat*>(opt);
+	return (o->get() - o->getMin()) / (o->getMax() - o->getMin());
+}
+
+std::string OptionsScreen::valueText(const Row& r, float p) {
+	char buf[32];
+	if (r.type == FLOAT_SLIDER) {
+		snprintf(buf, sizeof(buf), "%d%%", (int)(p * 100 + 0.5f));
+		return buf;
+	}
+	OptionInt* o = static_cast<OptionInt*>(minecraft->options.getOpt(r.id));
+	int v = o->getMin() + (int)(p * (o->getMax() - o->getMin()) + 0.5f);
+	if (r.id == OPTIONS_DIFFICULTY) {
+		static const char* k[] = { "peaceful", "easy", "normal", "hard" };
+		if (v >= 0 && v < 4) return I18n::get(std::string("options.difficulty.") + k[v]);
+	}
+	if (r.id == OPTIONS_GUI_SCALE) {
+		static const char* k[] = { "auto", "small", "medium", "large", "larger", "largest" };
+		if (v >= 0 && v < 6) return I18n::get(std::string("options.guiScale.") + k[v]);
+	}
+	snprintf(buf, sizeof(buf), r.id == OPTIONS_VIEW_DISTANCE ? "%d区块" : "%d", v);
+	return buf;
+}
+
+// 每帧读取手指位置：区分点击、滑动列表、拖动滑块
+void OptionsScreen::updateDrag() {
+	if (drag == NONE) return;
+	int x = Mouse::getX(), y = Mouse::getY();
+	toGUICoordinate(x, y);
+	if (drag == PRESS && std::abs(y - pressY) > 6) drag = SCROLL;
+	if (drag == SCROLL) {
+		scroll = pressScroll + (pressY - y);
+		clampScroll();
+	} else if (drag == SLIDE) {
+		int left = width - ControlW - 8, track = ControlW - ValueW;
+		slidePercent = Mth::clamp(float(x - left) / track, 0.0f, 1.0f);
 	}
 }
 
-void OptionsScreen::selectCategory(int index) {
-	for (size_t i = 0; i < categoryButtons.size(); ++i)
-		categoryButtons[i]->selected = (int)i == index;
-	if (index < (int)optionPanes.size()) {
-		currentOptionsGroup = optionPanes[index];
-		scrollOffset = 0.0f;
-		scrollVelocity = 0.0f;
-		updateMaxScrollOffset();
-
-		// 🆕 重建 textBoxes 列表：只包含当前面板中的 TextOption
-		textBoxes.clear();
-		if (currentOptionsGroup) {
-			for (GuiElement* child : currentOptionsGroup->getChildren()) {
-				if (OptionsItem* item = dynamic_cast<OptionsItem*>(child)) {
-					for (GuiElement* grandChild : item->getChildren()) {
-						if (TextOption* tb = dynamic_cast<TextOption*>(grandChild)) {
-							textBoxes.push_back(tb);
-						}
-					}
-				}
-			}
-		}
+void OptionsScreen::applySlider() {
+	const Row& r = rows[tab][dragRow];
+	if (r.type == INT_SLIDER) {
+		OptionInt* o = static_cast<OptionInt*>(minecraft->options.getOpt(r.id));
+		int v = o->getMin() + (int)(slidePercent * (o->getMax() - o->getMin()) + 0.5f);
+		if (v != o->get()) minecraft->options.set(r.id, v);
+	} else {
+		OptionFloat* o = static_cast<OptionFloat*>(minecraft->options.getOpt(r.id));
+		minecraft->options.set(r.id, o->getMin() + slidePercent * (o->getMax() - o->getMin()));
 	}
-}
-
-void OptionsScreen::generateOptionScreens() {
-	optionPanes.push_back(new OptionsGroup("options.group.general"));
-	optionPanes.push_back(new OptionsGroup("options.group.game"));
-	optionPanes.push_back(new OptionsGroup("options.group.controls"));
-	optionPanes.push_back(new OptionsGroup("options.group.graphics"));
-	optionPanes.push_back(new OptionsGroup("options.group.tweaks"));
-	optionPanes.push_back(new OptionsGroup("options.group.world"));
-
-	// General
-	optionPanes[0]->addOptionItem(OPTIONS_USERNAME, minecraft)
-		.addOptionItem(OPTIONS_SENSITIVITY, minecraft);
-	// Game
-	optionPanes[1]->addOptionItem(OPTIONS_DIFFICULTY, minecraft)
-		.addOptionItem(OPTIONS_SERVER_VISIBLE, minecraft)
-		.addOptionItem(OPTIONS_THIRD_PERSON_VIEW, minecraft)
-		.addOptionItem(OPTIONS_GUI_SCALE, minecraft)
-		.addOptionItem(OPTIONS_SENSITIVITY, minecraft)
-		.addOptionItem(OPTIONS_MUSIC_VOLUME, minecraft)
-		.addOptionItem(OPTIONS_SOUND_VOLUME, minecraft)
-		.addOptionItem(OPTIONS_SMOOTH_CAMERA, minecraft)
-		.addOptionItem(OPTIONS_DESTROY_VIBRATION, minecraft)
-		.addOptionItem(OPTIONS_IS_LEFT_HANDED, minecraft);
-	// Controls
-	optionPanes[2]->addOptionItem(OPTIONS_INVERT_Y_MOUSE, minecraft)
-		.addOptionItem(OPTIONS_USE_TOUCHSCREEN, minecraft)
-		.addOptionItem(OPTIONS_AUTOJUMP, minecraft);
-	for (int i = OPTIONS_KEY_FORWARD; i <= OPTIONS_KEY_USE; ++i)
-		optionPanes[2]->addOptionItem((OptionId)i, minecraft);
-	// Graphics
-	// Graphics
-optionPanes[3]->addOptionItem(OPTIONS_FANCY_GRAPHICS, minecraft)
-    .addOptionItem(OPTIONS_LIMIT_FRAMERATE, minecraft)
-    .addOptionItem(OPTIONS_VSYNC, minecraft)
-    .addOptionItem(OPTIONS_RENDER_DEBUG, minecraft)
-    .addOptionItem(OPTIONS_ANAGLYPH_3D, minecraft)
-    .addOptionItem(OPTIONS_VIEW_BOBBING, minecraft)
-    .addOptionItem(OPTIONS_AMBIENT_OCCLUSION, minecraft)
-    .addOptionItem(OPTIONS_VIEW_DISTANCE, minecraft)
-    .addOptionItem(OPTIONS_SHOW_STATS, minecraft);   // 新加视距
-	optionPanes[3]->addOptionItem(OPTIONS_DEBUG_SCREEN_SIZE, minecraft);
-	// Tweaks
-	optionPanes[4]->addOptionItem(OPTIONS_ALLOW_SPRINT, minecraft)
-		.addOptionItem(OPTIONS_BAR_ON_TOP, minecraft)
-		.addOptionItem(OPTIONS_RPI_CURSOR, minecraft);
-	// World
-	optionPanes[5]->addOptionItem(OPTIONS_WORLD_SCALE_X, minecraft)
-		.addOptionItem(OPTIONS_WORLD_SCALE_Y, minecraft)    // 🆕 Y 缩放
-		.addOptionItem(OPTIONS_WORLD_SCALE_Z, minecraft)
-		.addOptionItem(OPTIONS_WORLD_OFFSET_X, minecraft)
-	    .addOptionItem(OPTIONS_WORLD_OFFSET_Y, minecraft)   // 🆕 Y 偏移
-		.addOptionItem(OPTIONS_WORLD_OFFSET_Z, minecraft)
-		.addOptionItem(OPTIONS_POSTPONED_FRINGE, minecraft)
-		.addOptionItem(OPTIONS_PROGRESSIVE_FARLANDS, minecraft)
-		.addOptionItem(OPTIONS_SEA_LEVEL, minecraft)
-		.addOptionItem(OPTIONS_STRIPE_REPAIR, minecraft)
-		.addOptionItem(OPTIONS_TELEPORT, minecraft)
-		.addOptionItem(OPTIONS_DISABLE_SKYGRID, minecraft)
-	    .addOptionItem(OPTIONS_END_CIRCLES, minecraft);  // 🛡️ 新增
-
-	// 收集所有 TextOption 到 textBoxes，以便基类 lostFocus 自动保存
+	minecraft->options.save();
 }
 
 void OptionsScreen::mouseClicked(int x, int y, int buttonNum) {
-	if (currentOptionsGroup && isPointInScrollArea(x, y)) {
-		transformMouseForScroll(x, y);
-		currentOptionsGroup->mouseClicked(minecraft, x, y, buttonNum);
-		if (buttonNum == MouseAction::ACTION_LEFT) {
-			isDragging = true;
-			lastMouseY = (float)y;
-			scrollVelocity = 0.0f;
+	if (buttonNum != MouseAction::ACTION_LEFT) return;
+	pressX = x; pressY = y; pressScroll = scroll;
+	drag = PRESS;
+	dragRow = rowAt(x, y);
+	if (dragRow >= 0) {
+		Type t = rows[tab][dragRow].type;
+		int left = width - ControlW - 8;
+		if ((t == INT_SLIDER || t == FLOAT_SLIDER) && x >= left - 6) {
+			drag = SLIDE;
+			slidePercent = Mth::clamp(float(x - left) / (ControlW - ValueW), 0.0f, 1.0f);
 		}
-	} else {
-		super::mouseClicked(x, y, buttonNum);
 	}
 }
 
 void OptionsScreen::mouseReleased(int x, int y, int buttonNum) {
-	if (currentOptionsGroup && isDragging) {
-		transformMouseForScroll(x, y);
-		currentOptionsGroup->mouseReleased(minecraft, x, y, buttonNum);
-		isDragging = false;
-	} else if (currentOptionsGroup && isPointInScrollArea(x, y)) {
-		transformMouseForScroll(x, y);
-		currentOptionsGroup->mouseReleased(minecraft, x, y, buttonNum);
+	if (buttonNum != MouseAction::ACTION_LEFT || drag == NONE) return;
+	updateDrag();
+	Drag was = drag;
+	drag = NONE;
+	if (was == SLIDE) { applySlider(); return; }
+	if (was == SCROLL) return;
+
+	if (y < HeaderH) {
+		if (x < 56) {   // 返回
+			unfocus();
+			minecraft->options.save();
+			minecraft->soundEngine->playUI("random.click", 1, 1);
+			minecraft->setScreen(NULL);
+		}
+	} else if (x < TabW) {
+		int t = (y - HeaderH - 4) / RowH;
+		if (t >= 0 && t < 4) {
+			minecraft->soundEngine->playUI("random.click", 1, 1);
+			selectTab(t);
+		}
+	} else if (dragRow >= 0 && dragRow == rowAt(x, y)) {
+		activate(dragRow, x);
 	} else {
-		super::mouseReleased(x, y, buttonNum);
+		unfocus();
+	}
+}
+
+void OptionsScreen::activate(int i, int x) {
+	Row& r = rows[tab][i];
+	if (r.type == TEXT) {
+		if (x >= width - ControlW - 8) r.box->setFocus(minecraft);
+		else unfocus();
+		return;
+	}
+	unfocus();
+	if (r.type == TOGGLE) {
+		minecraft->soundEngine->playUI("random.click", 1, 1);
+		minecraft->options.toggle(r.id);
+		minecraft->options.save();
+	} else if (r.type == CREDITS) {
+		minecraft->setScreen(new CreditsScreen());
+	} else if (r.type == TELEPORT && minecraft->level) {
+		minecraft->setScreen(new TeleportScreen(minecraft));
 	}
 }
 
 void OptionsScreen::mouseWheel(int dx, int dy, int xm, int ym) {
-	if (currentOptionsGroup && isPointInScrollArea(xm, ym)) {
-		scrollOffset -= dy * 20.0f;
-		applyScrollLimits();
-		scrollVelocity = 0.0f;
-	} else {
-		super::mouseWheel(dx, dy, xm, ym);
+	scroll -= dy * 20.0f;
+	clampScroll();
+}
+
+void OptionsScreen::keyPressed(int key) {
+	if (key == Keyboard::KEY_RETURN) unfocus();
+	else if (key == Keyboard::KEY_ESCAPE) {
+		unfocus();
+		minecraft->options.save();
+		minecraft->setScreen(NULL);
 	}
-}
-
-void OptionsScreen::keyPressed(int eventKey) {
-    if (currentOptionsGroup)
-        currentOptionsGroup->keyPressed(minecraft, eventKey);
-    if (eventKey == Keyboard::KEY_ESCAPE) {
-        lostFocus();
-        minecraft->options.save();
-        minecraft->setScreen(NULL);
-    }
-    // 不再调用 super::keyPressed(eventKey)，避免二次分发
-}
-
-void OptionsScreen::charPressed(char inputChar) {
-    if (currentOptionsGroup)
-        currentOptionsGroup->charPressed(minecraft, inputChar);
-    // 不再调用 super::charPressed(inputChar);
-    // 因为 currentOptionsGroup 已经将事件分发给所有子控件
 }
 
 void OptionsScreen::tick() {
-	if (currentOptionsGroup)
-		currentOptionsGroup->tick(minecraft);
+	for (size_t i = 0; i < rows[tab].size(); ++i)
+		if (rows[tab][i].box) rows[tab][i].box->tick(minecraft);
+}
 
-	if (!isDragging && fabs(scrollVelocity) > 0.01f) {
-		scrollOffset += scrollVelocity;
-		applyScrollLimits();
-		scrollVelocity *= 0.92f;
-		if (fabs(scrollVelocity) < 0.01f) scrollVelocity = 0.0f;
-	}
+void OptionsScreen::lostFocus() { unfocus(); }
 
-	if (isDragging) {
-		int mx = Mouse::getX();
-		int my = Mouse::getY();
-		minecraft->screen->toGUICoordinate(mx, my);
-		if (isPointInScrollArea(mx, my)) {
-			float delta = lastMouseY - my;
-			scrollOffset += delta;
-			applyScrollLimits();
-			scrollVelocity = delta * 0.5f;
-			lastMouseY = (float)my;
+void OptionsScreen::removed() {
+	unfocus();
+	minecraft->options.save();
+}
+
+void OptionsScreen::render(int xm, int ym, float a) {
+	updateDrag();
+	clampScroll();
+	Font* f = minecraft->font;
+
+	fill(0, 0, width, height, 0xff202225);
+
+	// 右侧列表（裁剪在标题栏下面）
+	float scale = minecraft->height / (float)height;
+	glEnable(GL_SCISSOR_TEST);
+	glScissor((int)(TabW * scale), 0, (int)((width - TabW) * scale), (int)((height - HeaderH) * scale));
+	for (size_t i = 0; i < rows[tab].size(); ++i) {
+		Row& r = rows[tab][i];
+		int y = HeaderH + 4 + (int)i * RowH - (int)scroll;
+		if (y + RowH < HeaderH || y > height) continue;
+		fill(TabW + 4, y, width - 4, y + RowH - 2, 0xff2f3136);
+		drawString(f, r.label, TabW + 10, y + 7, 0xffffffff);
+		int left = width - ControlW - 8;
+
+		if (r.type == TOGGLE) {
+			bool on = minecraft->options.getBooleanValue(r.id);
+			int bx = width - 52;
+			fill(bx, y + 4, bx + 44, y + 18, on ? 0xff3ba55d : 0xff5c5f66);
+			int knob = on ? bx + 30 : bx + 2;
+			fill(knob, y + 6, knob + 12, y + 16, 0xffffffff);
+			drawString(f, on ? "开" : "关", bx - 14, y + 7, on ? 0xff7ee2a0 : 0xffaaaaaa);
+		} else if (r.type == INT_SLIDER || r.type == FLOAT_SLIDER) {
+			bool sliding = drag == SLIDE && dragRow == (int)i;
+			float p = sliding ? slidePercent : percentOf(r);
+			int track = ControlW - ValueW;
+			int knob = left + (int)(p * track);
+			fill(left, y + 9, left + track, y + 13, 0xff5c5f66);
+			fill(left, y + 9, knob, y + 13, 0xff3ba55d);
+			fill(knob - 3, y + 4, knob + 3, y + 18, 0xffffffff);
+			drawString(f, valueText(r, p), left + track + 8, y + 7, 0xffffffff);
+		} else if (r.type == TEXT) {
+			r.box->x = left;
+			r.box->y = y + 2;
+			r.box->render(minecraft, xm, ym);
+		} else {
+			drawString(f, ">", width - 18, y + 7, (r.type == TELEPORT && !minecraft->level) ? 0xff666666 : 0xffffffff);
 		}
 	}
-	super::tick();
-}
+	glDisable(GL_SCISSOR_TEST);
 
-void OptionsScreen::lostFocus() {
-	super::lostFocus();   // 会遍历 textBoxes 调用 loseFocus，保存内容
-}
-
-// ========== 辅助函数 ==========
-void OptionsScreen::updateMaxScrollOffset() {
-	if (!currentOptionsGroup) {
-		maxScrollOffset = 0.0f;
-		return;
+	// 标题栏和分类
+	fill(0, 0, width, HeaderH, 0xff111214);
+	fill(4, 4, 52, HeaderH - 4, 0xff4f545c);
+	drawCenteredString(f, "返回", 28, 9, 0xffffffff);
+	drawCenteredString(f, "选项", width / 2, 9, 0xffffffff);
+	fill(0, HeaderH, TabW, height, 0xff18191c);
+	for (int t = 0; t < 4; ++t) {
+		int y = HeaderH + 4 + t * RowH;
+		if (t == tab) fill(3, y, TabW - 3, y + RowH - 2, 0xff3ba55d);
+		drawCenteredString(f, TabNames[t], TabW / 2, y + 7, t == tab ? 0xffffffff : 0xffb0b0b0);
 	}
-	float contentH = (float)currentOptionsGroup->height;
-	float viewportH = (float)(height - currentOptionsGroup->y - (btnCredits ? btnCredits->height + 5 : 0));
-	maxScrollOffset = std::max(0.0f, contentH - viewportH);
-}
-
-void OptionsScreen::applyScrollLimits() {
-	scrollOffset = Mth::clamp(scrollOffset, 0.0f, maxScrollOffset);
-	if (scrollOffset <= 0.0f || scrollOffset >= maxScrollOffset)
-		scrollVelocity = 0.0f;
-}
-
-float OptionsScreen::getContentHeight() const {
-	return currentOptionsGroup ? (float)currentOptionsGroup->height : 0.0f;
-}
-
-bool OptionsScreen::isPointInScrollArea(int x, int y) const {
-	if (!currentOptionsGroup) return false;
-	int bottomPad = (btnCredits ? btnCredits->height + 5 : 0);
-	int areaBottom = height - bottomPad;
-	return (x >= currentOptionsGroup->x && x < currentOptionsGroup->x + currentOptionsGroup->width &&
-	        y >= currentOptionsGroup->y && y < areaBottom);
-}
-
-void OptionsScreen::transformMouseForScroll(int& x, int& y) const {
-	y += (int)scrollOffset;
 }

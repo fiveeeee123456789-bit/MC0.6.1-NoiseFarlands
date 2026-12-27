@@ -290,6 +290,12 @@ void LevelRenderer::allChanged()
 	cullCacheValid = false;
 	deleteChunks();
 
+#ifdef OPENGL_ES
+	// 释放旧区块网格占用的显存
+	glDeleteBuffers(numListsOrBuffers, chunkBuffers);
+	glGenBuffers2(numListsOrBuffers, chunkBuffers);
+#endif
+
 	bool fancy = mc->options.getBooleanValue(OPTIONS_FANCY_GRAPHICS);
 
 	Tile::leaves->setFancy(fancy);

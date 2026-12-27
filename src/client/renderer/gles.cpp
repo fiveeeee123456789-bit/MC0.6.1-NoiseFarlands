@@ -54,16 +54,13 @@ void glInit()
 }
 
 void anGenBuffers(GLsizei n, GLuint* buffers){
-    // ✅ 统一使用真正的 glGenBuffers
-    // glad 正确加载后，glGenBuffers 应该可用
-    glGenBuffers(n, buffers);
-    
-    // 如果 glGenBuffers 返回 0（表示失败），回退到假 ID
-    if (buffers[0] == 0 && n > 0) {
-        static GLuint k = 1;
-        for(int i = 0; i < n; ++i)
-            buffers[i] = ++k;
-    }
+    // 缓冲编号在整个进程内永不重复。
+    // 原因：物品栏、实体模型等会一直保存旧编号（有些在 GL 上下文建立前就领取），
+    // 上下文重建后 glGenBuffers 会把相同编号再分给地形区块，两边互相覆盖。
+    // GLES1 允许直接绑定自定义的编号。
+    static GLuint next = 1;
+    for (GLsizei i = 0; i < n; ++i)
+        buffers[i] = next++;
 }
 
 #ifdef USE_VBO
