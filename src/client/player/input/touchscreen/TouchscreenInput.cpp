@@ -79,7 +79,7 @@ void TouchscreenInput_TestFps::tick(Player* player) {
 		xa = ya = 0;
 		jumping = sneaking = wantUp = wantDown = isChangingFlightHeight = wantSprint = false;
 		_jumpHeld = _sneakHeld = _attackHeld = _useHeld = false;
-		const RectangleArea* movable[5] = { &_stickZone, &_jump, &_sneak, &_attack, &_use };
+		RectangleArea* movable[5] = { &_stickZone, &_jump, &_sneak, &_attack, &_use };
 		const int* editIds = NULL;
 		const int editCount = Multitouch::getActivePointerIds(&editIds);
 		bool pointerStillDown = false;
