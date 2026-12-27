@@ -267,6 +267,21 @@ public:
 	virtual bool tickBuild(Player* player, BuildActionIntention* bai) override {
     _lastPlayer = player;
 
+    // 独立触控按钮走原版 BuildActionIntention 管线：攻击=破坏/攻击，使用=放置/交互。
+    if (_ui && _ui->isAttackHeld()) {
+        int flags = BuildActionIntention::BAI_REMOVE | BuildActionIntention::BAI_ATTACK;
+        if (_ui->isAttackFirst()) flags |= BuildActionIntention::BAI_FIRSTREMOVE;
+        *bai = BuildActionIntention(flags);
+        _ui->markAttackHandled();
+        return true;
+    }
+    if (_ui && _ui->isUsePressed()) {
+        *bai = BuildActionIntention(BuildActionIntention::BAI_BUILD | BuildActionIntention::BAI_INTERACT);
+        _ui->markUseHandled();
+        return true;
+    }
+    if (_ui) _ui->resetActionEdges();
+
     if(state == State_Destroy){
         if(!_sentFirstRemove){
             // 🧊 修复：_forceCanUse 不应抑制 BAI_FIRSTREMOVE/BAI_REMOVE
@@ -414,7 +429,6 @@ public:
 
 	virtual void render(float alpha) override {
 		_turnBuild.render(alpha);
-		_move.render(alpha);
 	}
 
 	virtual IMoveInput*		getMoveInput()  override { return &_move; }

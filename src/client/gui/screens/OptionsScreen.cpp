@@ -1,4 +1,5 @@
 #include "OptionsScreen.h"
+#include "../../player/input/touchscreen/TouchscreenInput.h"
 #include "CreditsScreen.h"
 #include "TeleportScreen.h"
 #include "../Font.h"
@@ -67,6 +68,7 @@ void OptionsScreen::init() {
 	addAction(0, CREDITS, "制作名单");
 	for (size_t i = 0; i < sizeof(video) / sizeof(video[0]); ++i) addRow(1, video[i]);
 	for (size_t i = 0; i < sizeof(controls) / sizeof(controls[0]); ++i) addRow(2, controls[i]);
+	addAction(2, TOUCH_EDIT, "触控布局编辑");
 	addAction(3, TELEPORT, "传送到坐标");
 	for (size_t i = 0; i < sizeof(world) / sizeof(world[0]); ++i) addRow(3, world[i]);
 }
@@ -228,6 +230,12 @@ void OptionsScreen::activate(int i, int x) {
 	}
 	if (r.type == TELEPORT && !minecraft->level) return;
 	minecraft->soundEngine->playUI("random.click", 1, 1);
+	if (r.type == TOUCH_EDIT) {
+		TouchscreenInput_TestFps::setLayoutEditMode(!TouchscreenInput_TestFps::isLayoutEditMode());
+		minecraft->options.save();
+		minecraft->setScreen(NULL);
+		return;
+	}
 	if (r.type == TOGGLE) {
 		minecraft->options.toggle(r.id);
 		minecraft->options.save();
@@ -313,7 +321,9 @@ void OptionsScreen::render(int xm, int ym, float a) {
 		} else {
 			const bool enabled = r.type != TELEPORT || minecraft->level;
 			mcButton(x, y, cw, enabled ? 1 : 0);
-			drawCenteredString(f, r.label + "...", x + cw / 2, y + 6, enabled ? 0xffe0e0e0 : 0xffa0a0a0);
+			std::string actionLabel = r.label;
+			if (r.type == TOUCH_EDIT && TouchscreenInput_TestFps::isLayoutEditMode()) actionLabel = "完成触控布局编辑";
+			drawCenteredString(f, actionLabel + "...", x + cw / 2, y + 6, enabled ? 0xffe0e0e0 : 0xffa0a0a0);
 		}
 	}
 	glDisable(GL_SCISSOR_TEST);

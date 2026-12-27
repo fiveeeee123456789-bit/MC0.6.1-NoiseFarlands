@@ -27,7 +27,7 @@ public:
 	virtual void mouseWheel(int dx, int dy, int xm, int ym) override;
 
 private:
-	enum Type { TOGGLE, INT_SLIDER, FLOAT_SLIDER, TEXT, TELEPORT, CREDITS };
+	enum Type { TOGGLE, INT_SLIDER, FLOAT_SLIDER, TEXT, TELEPORT, CREDITS, TOUCH_EDIT };
 	struct Row { Type type; OptionId id; std::string label; TextOption* box; };
 	enum Drag { NONE, PRESS, SCROLL, SLIDE };
 

@@ -366,6 +366,7 @@ levelRenderer->renderSky(a);   // 这一行搞定全部
 				Player* player = (Player*) cameraEntity;
 				// if (mc->useTouchscreen()) {
 					levelRenderer->renderHitSelect(player, mc->hitResult, 0, NULL, a); //player.inventory->getSelected(), a);
+					levelRenderer->renderHitOutline(player, mc->hitResult, 0, NULL, a);
 				// }
 				levelRenderer->renderHit(player, mc->hitResult, 0, NULL, a);//player->inventory.getSelected(), a);
 			}
@@ -614,8 +615,9 @@ void GameRenderer::pick(float a) {
     float range = mc->gameMode->getPickRange();
     bool isPicking = true;
 
-    bool freeform = mc->useTouchscreen(); //&& !mc->options.getBooleanValue(OPTIONS_IS_JOY_TOUCH_AREA);
-    
+    // Touch controls now use a fixed center reticle like modern Bedrock.
+    // Keep camera orientation as the ray direction so the reticle and block outline agree.
+    bool freeform = false;
     if (freeform) {
         isPicking = updateFreeformPickDirection(a, pickDirection);
     } else {
