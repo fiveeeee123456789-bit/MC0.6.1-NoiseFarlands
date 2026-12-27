@@ -171,6 +171,12 @@ virtual BigWorldCoordinate getBigAbsZ() const { return BigWorldCoordinate(this->
         this->zd = vz.convert_to<double>();
     }
 
+    /// 把直接写进 xd/yd/zd 的修改（起跳、游泳、飞行、击退）同步到高精度速度
+    void adoptVelocity() {
+        if (xd != m_bigVx.convert_to<double>()) m_bigVx = BigWorldCoordinate(xd);
+        if (yd != m_bigVy.convert_to<double>()) m_bigVy = BigWorldCoordinate(yd);
+        if (zd != m_bigVz.convert_to<double>()) m_bigVz = BigWorldCoordinate(zd);
+    }
     /// 乘以摩擦系数 (Big 精确)
     void scaleVelocity(double friction) {
         BigWorldCoordinate bf(friction);

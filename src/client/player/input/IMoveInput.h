@@ -18,7 +18,8 @@ protected:
 		sneaking(false),
 		wantUp(false),
 		wantDown(false),
-		isChangingFlightHeight(false)
+		isChangingFlightHeight(false),
+		wantSprint(false)
 	{}
 public:
 	virtual ~IMoveInput() {}
@@ -42,6 +43,7 @@ public:
 	bool wantUp;
 	bool wantDown;
 	bool isChangingFlightHeight;
+	bool wantSprint;
 };
 
 #endif /*NET_MINECRAFT_CLIENT_PLAYER__IMoveInput_H__*/

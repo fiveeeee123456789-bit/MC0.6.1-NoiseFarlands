@@ -56,7 +56,8 @@ public:
 	static const int MODE_DELTA  = 2;
 
 	UnifiedTurnBuild(int turnMode, int width, int height, float maxMovementDelta, float sensitivity, IInputHolder* holder, Minecraft* minecraft)
-	:	mode(turnMode),
+	:	_ui(0),
+		mode(turnMode),
 		_holder(holder),
 		_options(&minecraft->options),
 		cxO(0), cyO(0),
@@ -87,6 +88,8 @@ public:
 		_sensitivity = sensitivity;
 	}
 
+	TouchscreenInput_TestFps* _ui;
+
 	void addExcludeArea(IArea* area) {
 		_area.exclude(area);
 	}
@@ -99,27 +102,8 @@ public:
 			// ... 原 joyTouchArea 逻辑（实际从未执行）
 		} else {
 			screenArea = RectangleArea(0, 0, (float)c.width, (float)c.height);
-			// Expand the move area a bit
-            const float border = 10;
-			const float widen = (moveArea._x1-moveArea._x0) * 0.05f + border; // ~5% wider
-			moveArea._x0 -= widen;
-			moveArea._x1 += widen;
-			const float heighten = (moveArea._y1-moveArea._y0) * 0.05f + border; // ~5% taller
-			moveArea._y0 -= heighten;
-			moveArea._y1 += heighten;
-            
-            pauseArea._x0 -= border;
-            pauseArea._x1 += border;
-            pauseArea._y0 -= border;
-            pauseArea._y1 += border;
-
 			_area.clear();
 			_area.include(&screenArea);
-			_area.exclude(&moveArea);
-			_area.exclude(&inventoryArea);
-#ifdef __APPLE__
-            _area.exclude(&pauseArea);
-#endif
 			_model.clear();
 			_model.addArea(AREA_TURN, &_area);
 		}
@@ -153,7 +137,7 @@ public:
 			int y = Multitouch::getY(p);
 			int areaId = _model.getPointerId(x, y, p);
 
-			if (areaId == AREA_TURN) {
+			if (areaId == AREA_TURN && !(_ui && _ui->isUiPointer(p))) {
 				isActive = true;
 				cx = (float)x * 0.5f;
 				cy = (float)y * -0.5f;
@@ -167,7 +151,7 @@ public:
         _totalMoveDelta = 0;
         bool isInMovement = _lastPlayer ? getSpeedSquared(_lastPlayer) > 0.01f : false;
         state = State_Deciding;
-        _canDestroy = !isInMovement;
+        _canDestroy = true;   // 摇杆和视角分开了，移动中也能挖
         
         // 🧊 修复：每次新触摸都重置 _forceCanUse
         // 不能让它从一个触摸周期"泄漏"到下一个
@@ -314,7 +298,7 @@ public:
 			if (m.action == MouseAction::ACTION_MOVE) continue;
 
 			int areaId = _model.getPointerId(m.x, m.y, m.pointerId);
-			if (areaId != AREA_TURN) continue;
+			if (areaId != AREA_TURN || (_ui && _ui->isUiPointer(m.pointerId))) continue;
 
 			allowPicking = true;
 
@@ -395,13 +379,9 @@ public:
 	TouchInputHolder(Minecraft* mc, Options* options)
 	:	_mc(mc),
 		_move(mc, options),
-		_turnBuild(UnifiedTurnBuild::MODE_DELTA, mc->width, mc->height, (float)MovementLimit, 1, this, mc),
-		_jumpExclude(0,0,0,0),     // 临时初始化，实际值在 onConfigChanged 中重新赋值
-		_flyUpExclude(0,0,0,0),
-		_flyDownExclude(0,0,0,0),
-		_chatExclude(0,0,0,0),
-		_pauseExclude(0,0,0,0)
+		_turnBuild(UnifiedTurnBuild::MODE_DELTA, mc->width, mc->height, (float)MovementLimit, 1, this, mc)
 	{
+		_turnBuild._ui = &_move;
 		onConfigChanged(createConfig(mc));
 	}
 	~TouchInputHolder() {
@@ -409,25 +389,6 @@ public:
 
 	virtual void onConfigChanged(const Config& c) override {
 		_move.onConfigChanged(c);
-		_turnBuild.moveArea = _move.getRectangleArea();
-#ifdef __APPLE__
-		_turnBuild.pauseArea = _move.getPauseRectangleArea();
-#endif
-		bool isLeftHanded = _mc->options.getBooleanValue(OPTIONS_IS_LEFT_HANDED);
-		_turnBuild.inventoryArea = _mc->gui.getRectangleArea(isLeftHanded ? 1 : -1);
-
-		// 更新排除区域（需重新赋值，因为矩形区域可能因屏幕尺寸变化而改变）
-		_jumpExclude = _move.getJumpRectangleArea();
-		_flyUpExclude = _move.getFlyUpRectangleArea();
-		_flyDownExclude = _move.getFlyDownRectangleArea();
-		_chatExclude = _move.getChatRectangleArea();
-		_pauseExclude = _move.getPauseRectangleArea();
-
-		_turnBuild.addExcludeArea(&_jumpExclude);
-		_turnBuild.addExcludeArea(&_flyUpExclude);
-		_turnBuild.addExcludeArea(&_flyDownExclude);
-		_turnBuild.addExcludeArea(&_chatExclude);
-		_turnBuild.addExcludeArea(&_pauseExclude);
 
 		bool isJoyTouchArea = c.options->getBooleanValue(OPTIONS_IS_JOY_TOUCH_AREA);
 		_turnBuild.setSensitivity(isJoyTouchArea ? 1.8f : 1.0f);
@@ -442,7 +403,7 @@ public:
 			const float x = Multitouch::getX(p);
 			const float y = Multitouch::getY(p);
 
-			if (_turnBuild.isInsideArea(x, y)) {
+			if (_turnBuild.isInsideArea(x, y) && !_move.isUiPointer(p)) {
 				mousex = x;
 				mousey = y;
 				return true;
@@ -463,13 +424,6 @@ private:
 	TouchscreenInput_TestFps _move;
 	UnifiedTurnBuild _turnBuild;
 	Minecraft* _mc;
-
-	// 存储排除区域的副本，保证指针生命周期
-	RectangleArea _jumpExclude;
-	RectangleArea _flyUpExclude;
-	RectangleArea _flyDownExclude;
-	RectangleArea _chatExclude;
-	RectangleArea _pauseExclude;
 
 	static const int MovementLimit = 200;
 };

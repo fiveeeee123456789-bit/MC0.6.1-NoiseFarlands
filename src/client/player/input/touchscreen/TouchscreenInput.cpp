@@ -4,487 +4,191 @@
 #include "../../../gui/Gui.h"
 #include "../../../renderer/Tesselator.h"
 #include "../../../../world/entity/player/Player.h"
-
 #include "../../../Minecraft.h"
-#include "../../../../platform/log.h"
 #include "../../../renderer/Textures.h"
 #include "../../../sound/SoundEngine.h"
 #include "client/gui/screens/ScreenChooser.h"
+#include <cmath>
 
+TouchscreenInput_TestFps::TouchscreenInput_TestFps(Minecraft* mc, Options* options)
+:	_minecraft(mc), _options(options),
+	_stickZone(0, 0, 0, 0), _jump(0, 0, 0, 0), _sneak(0, 0, 0, 0), _chat(0, 0, 0, 0), _pause(0, 0, 0, 0),
+	_size(1), _stickPointer(-1), _stickX(0), _stickY(0), _knobX(0), _knobY(0),
+	_jumpHeld(false), _sneakHeld(false), _sneakToggle(false), _flying(false)
+{}
 
-// ARGHHHHHH WHY NOT FUCKING ENUM
-static const int AREA_DPAD_FIRST = 100;
-static const int AREA_DPAD_N = 100;
-static const int AREA_DPAD_S = 101;
-static const int AREA_DPAD_W = 102;
-static const int AREA_DPAD_E = 103;
-static const int AREA_DPAD_C = 104;
-static const int AREA_PAUSE = 105;
-static const int AREA_CHAT = 106;
-static const int AREA_DPAD_FLY_UP   = 107;
-static const int AREA_DPAD_FLY_DOWN = 108;
+static void place(RectangleArea& r, float x, float y, float w, float h) {
+	r._x0 = x; r._y0 = y; r._x1 = x + w; r._y1 = y + h;
+}
 
-static int cPressed = 0;
-static int cReleased = 0;
-static int cDiscreet = 0;
-static int cPressedPause = 0;
-static int cReleasedPause = 0;
-//static const int AREA_DPAD_N_JUMP = 105;
+// 全部按屏幕像素计算
+void TouchscreenInput_TestFps::layout() {
+	const float w = (float)_minecraft->width, h = (float)_minecraft->height;
+	float b = w * 0.095f;
+	if (b > h * 0.19f) b = h * 0.19f;
+	_size = b;
+	const bool left = _options->getBooleanValue(OPTIONS_IS_LEFT_HANDED);
 
-//
-// TouchscreenInput_TestFps
-//
+	place(_stickZone, left ? w * 0.65f : 0, h * 0.40f, w * 0.35f, h * 0.60f);
+	place(_jump,  left ? b * 0.45f : w - b * 1.45f, h - b * 1.9f, b, b);
+	place(_sneak, left ? b * 1.70f : w - b * 2.70f, h - b * 1.35f, b, b);
 
-static void Copy(int n, float* x, float* y, float* dx, float* dy) {
-	for (int i = 0; i < n; ++i) {
-		dx[i] = x[i];
-		dy[i] = y[i];
+	float s = 18.0f * Gui::GuiScale;
+	place(_chat,  w / 2 - s - 4, 4, s, s);
+	place(_pause, w / 2 + 4, 4, s, s);
+}
+
+bool TouchscreenInput_TestFps::isUiPointer(int p) {
+	const int x = Multitouch::getDownX(p), y = Multitouch::getDownY(p);
+	if (x < 0) return true;
+	layout();
+	const float fx = (float)x, fy = (float)y;
+	if (_stickZone.isInside(fx, fy) || _jump.isInside(fx, fy) || _sneak.isInside(fx, fy)
+			|| _chat.isInside(fx, fy) || _pause.isInside(fx, fy))
+		return true;
+	return _minecraft->gui.getRectangleArea(0).isInside(fx, fy) || _minecraft->gui.isDebugButton(x, y);
+}
+
+void TouchscreenInput_TestFps::releaseAllKeys() {
+	xa = ya = 0;
+	jumping = sneaking = wantUp = wantDown = isChangingFlightHeight = wantSprint = false;
+	_stickPointer = -1;
+	_jumpHeld = _sneakHeld = false;
+}
+
+void TouchscreenInput_TestFps::onConfigChanged(const Config& c) { layout(); }
+
+void TouchscreenInput_TestFps::tick(Player* player) {
+	layout();
+	xa = ya = 0;
+	wantSprint = false;
+	_jumpHeld = _sneakHeld = false;
+	_flying = player->abilities.flying;
+	bool stickSeen = false;
+
+	const int* ids;
+	int count = Multitouch::getActivePointerIdsThisUpdate(&ids);
+	for (int i = 0; i < count; ++i) {
+		const int p = ids[i];
+		const int dx = Multitouch::getDownX(p), dy = Multitouch::getDownY(p);
+		if (dx < 0) continue;
+		const float x = (float)Multitouch::getX(p), y = (float)Multitouch::getY(p);
+		const bool down = Multitouch::isPointerDown(p);
+
+		if (down && _stickZone.isInside((float)dx, (float)dy) && (_stickPointer == p || _stickPointer < 0)) {
+			_stickPointer = p;
+			stickSeen = true;
+			_stickX = (float)dx;
+			_stickY = (float)dy;
+			const float radius = _size * 0.8f;
+			float vx = (x - _stickX) / radius, vy = (y - _stickY) / radius;
+			// 向上推过头 = 疾跑
+			wantSprint = vy < -1.5f;
+			float len = std::sqrt(vx * vx + vy * vy);
+			if (len > 1) { vx /= len; vy /= len; }
+			_knobX = _stickX + vx * radius;
+			_knobY = _stickY + vy * radius;
+			if (len > 0.15f) { xa = -vx; ya = -vy; }
+		}
+		if ((down || Multitouch::isPressed(p)) && _jump.isInside((float)dx, (float)dy))
+			_jumpHeld = true;
+		if (_sneak.isInside((float)dx, (float)dy)) {
+			if (down) _sneakHeld = true;
+			if (Multitouch::isPressed(p) && !_flying) _sneakToggle = !_sneakToggle;
+		}
+		if (Multitouch::isReleased(p)) {
+			const bool chat = _chat.isInside((float)dx, (float)dy) && _chat.isInside(x, y);
+			const bool pause = _pause.isInside((float)dx, (float)dy) && _pause.isInside(x, y);
+			if (chat || pause) {
+				_minecraft->soundEngine->playUI("random.click", 1, 1);
+				_minecraft->screenChooser.setScreen(chat ? SCREEN_CONSOLE : SCREEN_PAUSE);
+				return;
+			}
+		}
+	}
+	if (!stickSeen) _stickPointer = -1;
+
+	jumping = _jumpHeld;   // 连点两下仍可切换飞行
+	wantUp = _flying && _jumpHeld;
+	wantDown = _flying && _sneakHeld;
+	isChangingFlightHeight = wantUp || wantDown;
+	if (_flying) _sneakToggle = false;
+	sneaking = _sneakToggle;
+	if (sneaking) { xa *= 0.3f; ya *= 0.3f; }
+}
+
+// ---- 绘制（GUI 坐标） ----
+static void vert(Tesselator& t, float x, float y) { t.vertex(x * Gui::InvGuiScale, y * Gui::InvGuiScale, 0); }
+
+static void circle(Tesselator& t, float cx, float cy, float r, int color) {
+	t.colorABGR(color);
+	for (int i = 0; i < 24; ++i) {
+		const float a = i * 6.2831853f / 24, b = (i + 1) * 6.2831853f / 24;
+		vert(t, cx, cy);
+		vert(t, cx + std::cos(b) * r, cy + std::sin(b) * r);
+		vert(t, cx + std::cos(a) * r, cy + std::sin(a) * r);
 	}
 }
 
-static void Translate(int n, float* x, float* y, float xt, float yt) {
-	for (int i = 0; i < n; ++i) {
-		x[i] += xt;
-		y[i] += yt;
-	}
+// dir = -1 箭头朝上，1 朝下
+static void arrow(Tesselator& t, float cx, float cy, float s, int dir) {
+	t.colorABGR(0xe0ffffff);
+	const float tip = cy + dir * s * 0.5f, base = cy - dir * s * 0.35f;
+	vert(t, cx, tip);
+	if (dir < 0) { vert(t, cx - s * 0.6f, base); vert(t, cx + s * 0.6f, base); }
+	else         { vert(t, cx + s * 0.6f, base); vert(t, cx - s * 0.6f, base); }
 }
 
-static void Scale(int n, float* x, float* y, float xt, float yt) {
-	for (int i = 0; i < n; ++i) {
-		x[i] *= xt;
-		y[i] *= yt;
-	}
-}
-
-static void Transformed(int n, float* x, float* y, float* dx, float* dy, float xt, float yt, float sx=1.0f, float sy=1.0f) {
-	Copy(n, x, y, dx, dy);
-	Scale(n, dx, dy, sx, sy);
-	Translate(n, dx, dy, xt, yt);
-
-	//for (int i = 0; i < n; ++i) {
-	//	LOGI("%d. (%f, %f)\n", i, dx[i], dy[i]);
-	//}
-}
-
-TouchscreenInput_TestFps::TouchscreenInput_TestFps( Minecraft* mc, Options* options )
-:	_minecraft(mc),
-	_options(options),
-	_northJump(false),
-	_forward(false),
-	_boundingRectangle(0, 0, 1, 1),
-	_pressedJump(false),
-	_pauseIsDown(false),
-	_sneakTapTime(-999),
-	aLeft(0),
-	aRight(0),
-	aUp(0),
-	aDown(0),
-	aJump(0),
-	aUpLeft(0),
-	aUpRight(0),
-    aFlyUp(nullptr),
-    aFlyDown(nullptr),
-	_allowHeightChange(false)
-{
-	releaseAllKeys();
-	onConfigChanged( createConfig(mc) );
-
+void TouchscreenInput_TestFps::render(float a) {
+	if (_options->getBooleanValue(OPTIONS_HIDEGUI)) return;
+	layout();
 	Tesselator& t = Tesselator::instance;
-	const int alpha = 128;
-	t.color( 0xc0c0c0, alpha); cPressed  = t.getColor();
-	t.color( 0xffffff, alpha); cReleased = t.getColor();
-	t.color( 0xffffff, alpha / 4); cDiscreet = t.getColor();
-    t.color( 0xc0c0c0, 80); cPressedPause=t.getColor();
-    t.color( 0xffffff, 80); cReleasedPause=t.getColor();
-}
 
-TouchscreenInput_TestFps::~TouchscreenInput_TestFps() {
-	clear();
-}
-
-void TouchscreenInput_TestFps::clear() {
-	_model.clear();
-
-	delete aUpLeft; aUpLeft = NULL; // @todo: SAFEDEL
-	delete aUpRight; aUpRight = NULL;
-}
-
-bool TouchscreenInput_TestFps::isButtonDown(int areaId) {
-	return _buttons[areaId - AREA_DPAD_FIRST];
-}
-
-
-void TouchscreenInput_TestFps::onConfigChanged(const Config& c) {
-    clear();
-    const float w = (float)c.width;
-    const float h = (float)c.height;
-    float Bw = w * 0.11f;
-    float Bh = Bw;
-    PixelCalc& pc = _minecraft->pixelCalc;
-    if (pc.pixelsToMillimeters(Bw) > 200) {
-        Bw = Bh = pc.millimetersToPixels(200);
-    }
-
-    const bool leftHanded = _options->getBooleanValue(OPTIONS_IS_LEFT_HANDED);
-    const float margin = 8.0f;
-
-    // 移动区域基准X（左手模式靠右，右手靠左）
-    const float moveBaseX = leftHanded ? (w - margin - 3.0f * Bw) : margin;
-    // 旧：
-//const float jumpBaseX = leftHanded ? margin : (w - margin - Bw);
-// 改成：
-const float jumpBaseX = leftHanded ? margin : (w - margin - 2.0f * Bw);
-
-    const float BaseY = -8.0f + h - 3.0f * Bh;
-
-    // 更新移动判定用的包围矩形（保证滑动出方向）
-    _boundingRectangle = RectangleArea(moveBaseX, BaseY, moveBaseX + 3.0f * Bw, BaseY + 3.0f * Bh);
-
-    // ---------- 左侧移动按钮 ----------
-    float xx, yy;
-    xx = moveBaseX + Bw; yy = BaseY;
-    _model.addArea(AREA_DPAD_N, aUp = new RectangleArea(xx, yy, xx + Bw, yy + Bh));
-
-    xx = moveBaseX; yy = BaseY;
-    aUpLeft = new RectangleArea(xx, yy, xx + Bw, yy + Bh); // 左上（用于滑动）
-
-    xx = moveBaseX + 2.0f * Bw; yy = BaseY;
-    aUpRight = new RectangleArea(xx, yy, xx + Bw, yy + Bh); // 右上
-
-    xx = moveBaseX; yy = BaseY + Bh;
-    _model.addArea(AREA_DPAD_W, aLeft = new RectangleArea(xx, yy, xx + Bw, yy + Bh));
-
-    xx = moveBaseX + 2.0f * Bw; yy = BaseY + Bh;
-    _model.addArea(AREA_DPAD_E, aRight = new RectangleArea(xx, yy, xx + Bw, yy + Bh));
-
-    xx = moveBaseX + Bw; yy = BaseY + 2.0f * Bh;
-    _model.addArea(AREA_DPAD_S, aDown = new RectangleArea(xx, yy, xx + Bw, yy + Bh));
-
-    // ---------- 右侧跳跃 & 飞行按钮 ----------
-    // 飞行上升（放在跳跃上方）
-    xx = jumpBaseX; yy = BaseY;
-    _model.addArea(AREA_DPAD_FLY_UP, aFlyUp = new RectangleArea(xx, yy, xx + Bw, yy + Bh));
-
-    // 跳跃（中间）
-    xx = jumpBaseX; yy = BaseY + Bh;
-    _model.addArea(AREA_DPAD_C, aJump = new RectangleArea(xx, yy, xx + Bw, yy + Bh));
-
-    // 飞行下降（放在跳跃下方）
-    xx = jumpBaseX; yy = BaseY + 2.0f * Bh;
-    _model.addArea(AREA_DPAD_FLY_DOWN, aFlyDown = new RectangleArea(xx, yy, xx + Bw, yy + Bh));
-
-    // 其他按钮（暂停、聊天）保持不变
-    float maxPixels = _minecraft->pixelCalc.millimetersToPixels(10);
-    float btnSize = pc.millimetersToPixels(18 * Gui::GuiScale);
-    const float spacing = 8.0f;
-    const float totalWidth = btnSize * 2.0f + spacing;
-    const float baseX = (w - totalWidth) / 2.0f;
-    _model.addArea(AREA_CHAT,   aChat  = new RectangleArea(baseX, 4.0f, baseX + btnSize, 4.0f + btnSize));
-    _model.addArea(AREA_PAUSE,  aPause = new RectangleArea(baseX + btnSize + spacing, 4.0f, baseX + btnSize + spacing + btnSize, 4.0f + btnSize));
-}
-
-void TouchscreenInput_TestFps::setKey(int key, bool state)
-{
-	#ifdef WIN32
-		//LOGI("key: %d, %d\n", key, state);
-
-		int id = -1;
-		// theres no keyUp etc???
-		//if (key == _options->keyUp.key) id = KEY_UP;
-		//if (key == _options->keyDown.key) id = KEY_DOWN;
-		//if (key == _options->keyLeft.key) id = KEY_LEFT;
-		//if (key == _options->keyRight.key) id = KEY_RIGHT;
-		//if (key == _options->keyJump.key) id = KEY_JUMP;
-		//if (key == _options->keySneak.key) id = KEY_SNEAK;
-		//if (key == _options->keyCraft.key) id = KEY_CRAFT;
-		//if (id >= 0) {
-		//	_keys[id] = state;
-		//}
-
-		if (key == _options->getIntValue(OPTIONS_KEY_FORWARD)) id = KEY_UP;
-		if (key == _options->getIntValue(OPTIONS_KEY_BACK)) id = KEY_DOWN;
-		if (key == _options->getIntValue(OPTIONS_KEY_LEFT)) id = KEY_LEFT;
-		if (key == _options->getIntValue(OPTIONS_KEY_RIGHT)) id = KEY_RIGHT;
-		if (key == _options->getIntValue(OPTIONS_KEY_JUMP)) id = KEY_JUMP;
-		if (key == _options->getIntValue(OPTIONS_KEY_SNEAK)) id = KEY_SNEAK;
-		//if (key == _options->getIntValue(OPTIONS_KEY_CRAFT)) id = KEY_CRAFT;
-	#endif
-}
-
-void TouchscreenInput_TestFps::releaseAllKeys()
-{
-	xa = 0;
-	ya = 0;
-
-	for (int i = 0; i < 9; ++i) _buttons[i] = false;
-#ifdef WIN32
-	for (int i = 0; i<NumKeys; ++i)
-		_keys[i] = false;
-#endif
-	_pressedJump = false;
-	_allowHeightChange = false;
-}
-
-void TouchscreenInput_TestFps::tick( Player* player ) {
-    xa = 0;
-    ya = 0;
-    jumping = false;
-    wantUp = false;
-    wantDown = false;
-    isChangingFlightHeight = false;
-
-    bool heldJump = false;
-    bool tmpForward = false;
-    bool tmpNorthJump = false;
-
-    for (int i = 0; i < 6; ++i)
-        _buttons[i] = false;
-
-    const int* pointerIds;
-    int pointerCount = Multitouch::getActivePointerIdsThisUpdate(&pointerIds);
-    for (int i = 0; i < pointerCount; ++i) {
-        int p = pointerIds[i];
-        int x = Multitouch::getX(p);
-        int y = Multitouch::getY(p);
-
-        if (_boundingRectangle.isInside((float)x, (float)y) && _forward && !isChangingFlightHeight) {
-            float angle = Mth::PI + Mth::atan2(y - _boundingRectangle.centerY(), x - _boundingRectangle.centerX());
-            ya = Mth::sin(angle);
-            xa = Mth::cos(angle);
-            tmpForward = true;
-        }
-
-        int areaId = _model.getPointerId(x, y, p);
-        if (areaId < AREA_DPAD_FIRST) continue;
-
-        // 飞行升降按钮独立处理
-        if (player->abilities.flying) {
-            if (areaId == AREA_DPAD_FLY_UP) {
-                wantUp = true;
-                isChangingFlightHeight = true;
-                ya = 0;
-            }
-            if (areaId == AREA_DPAD_FLY_DOWN) {
-                wantDown = true;
-                isChangingFlightHeight = true;
-                ya = 0;
-            }
-        }
-
-        if (areaId == AREA_DPAD_C) {
-            heldJump = true;
-            if (player->isInWater()) {
-                jumping = true;
-            } else if (Multitouch::isPressed(p)) {
-                jumping = true;
-            }
-        }
-        if (areaId == AREA_DPAD_N) {
-            if (player->isInWater())
-                jumping = true;
-            else if (!isChangingFlightHeight)
-                tmpForward = true;
-            ya += 1;
-        }
-        else if (areaId == AREA_DPAD_S && !_forward) {
-            ya -= 1;
-        }
-        else if (areaId == AREA_DPAD_W && !_forward) {
-            xa += 1;
-        }
-        else if (areaId == AREA_DPAD_E && !_forward) {
-            xa -= 1;
-        }
-        else if (areaId == AREA_PAUSE) {
-            if (Multitouch::isReleased(p)) {
-                _minecraft->soundEngine->playUI("random.click", 1, 1);
-                _minecraft->screenChooser.setScreen(SCREEN_PAUSE);
-            }
-        }
-        else if (areaId == AREA_CHAT) {
-            if (Multitouch::isReleased(p)) {
-                _minecraft->soundEngine->playUI("random.click", 1, 1);
-                _minecraft->screenChooser.setScreen(SCREEN_CONSOLE);
-            }
-        }
-
-        _buttons[areaId - AREA_DPAD_FIRST] = true;
-    }
-
-    _forward = tmpForward;
-
-    if (tmpNorthJump) {
-        if (!_northJump)
-            jumping = true;
-        _northJump = true;
-    }
-    else _northJump = false;
-
-    // 将飞行升降状态传递给 IMoveInput 的成员变量
-    // 注意：IMoveInput 中已有 wantUp, wantDown, isChangingFlightHeight
-    // 这里直接赋值，因为本类继承自 IMoveInput
-    this->wantUp = wantUp;
-    this->wantDown = wantDown;
-    this->isChangingFlightHeight = isChangingFlightHeight;
-
-    _pressedJump = heldJump;
-    _renderFlightImage = player->abilities.flying;
-
-    // 原版键盘输入兼容（Windows等）
-#ifdef WIN32
-    if (_keys[KEY_UP]) ya++;
-    if (_keys[KEY_DOWN]) ya--;
-    if (_keys[KEY_LEFT]) xa++;
-    if (_keys[KEY_RIGHT]) xa--;
-    if (_keys[KEY_JUMP]) jumping = true;
-    if (_keys[KEY_CRAFT])
-        player->startCrafting((int)player->x, (int)player->y, (int)player->z, Recipe::SIZE_2X2);
-#endif
-
-    if (sneaking) {
-        xa *= 0.3f;
-        ya *= 0.3f;
-    }
-}
-
-static void drawRectangleArea(Tesselator& t, RectangleArea* a, int ux, int vy, float ssz = 64.0f) {
-	const float pm = 1.0f / 256.0f;
-	const float sz = ssz * pm;
-	const float uu = (float)(ux) * pm;
-	const float vv = (float)(vy) * pm;
-	const float x0 = a->_x0 * Gui::InvGuiScale;
-	const float x1 = a->_x1 * Gui::InvGuiScale;
-	const float y0 = a->_y0 * Gui::InvGuiScale;
-	const float y1 = a->_y1 * Gui::InvGuiScale;
-
-	t.vertexUV(x0, y1, 0, uu,	vv+sz);
-	t.vertexUV(x1, y1, 0, uu+sz,vv+sz);
-	t.vertexUV(x1, y0, 0, uu+sz,vv);
-	t.vertexUV(x0, y0, 0, uu,	vv);
-}
-
-static void drawPolygonArea(Tesselator& t, PolygonArea* a, int x, int y) {
-	float pm = 1.0f / 256.0f;
-	float sz = 64.0f * pm;
-	float uu = (float)(x) * pm;
-	float vv = (float)(y) * pm;
-
-	float uvs[] = {uu, vv, uu+sz, vv, uu+sz, vv+sz, uu, vv+sz};
-	const int o = 0;
-
-	for (int j = 0; j < a->_numPoints; ++j) {
-		t.vertexUV(a->_x[j] * Gui::InvGuiScale, a->_y[j] * Gui::InvGuiScale, 0, uvs[(o+j+j)&7], uvs[(o+j+j+1)&7]);
-	}
-}
-
-void TouchscreenInput_TestFps::render( float a ) {
-	//return;
-
-	//static Stopwatch sw;
-	//sw.start();
-
-
-	//glColor4f2(1, 0, 1, 1.0f);
-	//glDisable2(GL_CULL_FACE);
 	glDisable2(GL_ALPHA_TEST);
-
+	glDisable2(GL_CULL_FACE);
+	glDisable2(GL_TEXTURE_2D);
 	glEnable2(GL_BLEND);
 	glBlendFunc2(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	_minecraft->textures->loadAndBindTexture("gui/gui.png");
-	
-	//glDisable2(GL_TEXTURE_2D);
+	t.begin(GL_TRIANGLES);
 
-	rebuild();
-	//drawArrayVTC(_bufferId, 5 * 2 * 3, 24);
+	// 摇杆：未按下时停在默认位置
+	const bool held = _stickPointer >= 0;
+	const bool left = _options->getBooleanValue(OPTIONS_IS_LEFT_HANDED);
+	const float bx = held ? _stickX : (left ? _minecraft->width - _size * 1.6f : _size * 1.6f);
+	const float by = held ? _stickY : _minecraft->height - _size * 1.6f;
+	circle(t, bx, by, _size * 0.8f, 0x50000000);
+	circle(t, held ? _knobX : bx, held ? _knobY : by, _size * 0.36f, held ? 0xc0ffffff : 0x80ffffff);
 
+	// 跳跃 / 上升
+	float cx = _jump.centerX(), cy = _jump.centerY();
+	circle(t, cx, cy, _size * 0.5f, _jumpHeld ? 0x90ffffff : 0x60000000);
+	if (_flying) { arrow(t, cx, cy - _size * 0.13f, _size * 0.3f, -1); arrow(t, cx, cy + _size * 0.17f, _size * 0.3f, -1); }
+	else arrow(t, cx, cy, _size * 0.42f, -1);
+
+	// 潜行 / 下降
+	cx = _sneak.centerX(); cy = _sneak.centerY();
+	circle(t, cx, cy, _size * 0.45f, (_sneakToggle || _sneakHeld) ? 0x90ffffff : 0x60000000);
+	arrow(t, cx, cy, _size * 0.36f, 1);
+	t.draw();
+
+	glEnable2(GL_TEXTURE_2D);
+	if (!_minecraft->screen) {
+		_minecraft->textures->loadAndBindTexture("gui/gui.png");
+		const float pm = 1.0f / 256.0f;
+		t.begin();
+		t.colorABGR(0xffffffff);
+		const RectangleArea* r[2] = { &_pause, &_chat };
+		for (int i = 0; i < 2; ++i) {
+			const float u = 200 * pm, v = (64 + i * 18) * pm, sz = 18 * pm;
+			const float x0 = r[i]->_x0 * Gui::InvGuiScale, x1 = r[i]->_x1 * Gui::InvGuiScale;
+			const float y0 = r[i]->_y0 * Gui::InvGuiScale, y1 = r[i]->_y1 * Gui::InvGuiScale;
+			t.vertexUV(x0, y1, 0, u, v + sz);
+			t.vertexUV(x1, y1, 0, u + sz, v + sz);
+			t.vertexUV(x1, y0, 0, u + sz, v);
+			t.vertexUV(x0, y0, 0, u, v);
+		}
+		t.draw();
+	}
 	glDisable2(GL_BLEND);
-	//glEnable2(GL_TEXTURE_2D);
-	//glEnable2(GL_CULL_FACE);
-
-	//sw.stop();
-	//sw.printEvery(100, "buttons");
-}
-
-const RectangleArea& TouchscreenInput_TestFps::getRectangleArea()
-{
-	return _boundingRectangle;
-}
-const RectangleArea& TouchscreenInput_TestFps::getPauseRectangleArea()
-{
-    return *aPause;
-}
-
-void TouchscreenInput_TestFps::rebuild() {
-    if (_options->getBooleanValue(OPTIONS_HIDEGUI))
-        return;
-
-    Tesselator& t = Tesselator::instance;
-    t.begin();
-
-    const int imageU = 0;
-    const int imageV = 107;
-    const int imageSize = 26;
-
-    // ===== 左侧移动按钮 =====
-    bool northDiagonals = !isChangingFlightHeight && (_northJump || _forward);
-    // 上
-    if (isButtonDown(AREA_DPAD_N)) t.colorABGR(cPressed);
-    else                           t.colorABGR(cReleased);
-    drawRectangleArea(t, aUp, imageU + (isChangingFlightHeight ? imageSize * 2 : 0), imageV + (isChangingFlightHeight ? imageSize : 0), (float)imageSize);
-
-    // 左
-    if (northDiagonals || isChangingFlightHeight) t.colorABGR(cDiscreet);
-    else if (isButtonDown(AREA_DPAD_W)) t.colorABGR(cPressed);
-    else                                 t.colorABGR(cReleased);
-    drawRectangleArea(t, aLeft, imageU + imageSize, imageV, (float)imageSize);
-
-    // 右
-    if (northDiagonals || isChangingFlightHeight) t.colorABGR(cDiscreet);
-    else if (isButtonDown(AREA_DPAD_E)) t.colorABGR(cPressed);
-    else                                 t.colorABGR(cReleased);
-    drawRectangleArea(t, aRight, imageU + imageSize * 3, imageV, (float)imageSize);
-
-    // 下
-    if (northDiagonals) t.colorABGR(cDiscreet);
-    else if (isButtonDown(AREA_DPAD_S)) t.colorABGR(cPressed);
-    else                                 t.colorABGR(cReleased);
-    drawRectangleArea(t, aDown, imageU + imageSize * 2 + (isChangingFlightHeight ? imageSize : 0), imageV, (float)imageSize);
-
-    // 左上、右上辅助区域
-    if (northDiagonals) {
-        t.colorABGR(cReleased);
-        drawRectangleArea(t, aUpLeft,  imageU, imageV + imageSize, (float)imageSize);
-        drawRectangleArea(t, aUpRight, imageU + imageSize, imageV + imageSize, (float)imageSize);
-    }
-
-    // ===== 右侧跳跃 & 飞行按钮 =====
-    // 飞行上升（仅在飞行模式显示）
-    if (_renderFlightImage) {
-        t.colorABGR(isButtonDown(AREA_DPAD_FLY_UP) ? cPressed : cReleased);
-        drawRectangleArea(t, aFlyUp, imageU + imageSize * 2, imageV + imageSize, (float)imageSize); // 借用上箭头UV
-    }
-
-    // 跳跃按钮（始终显示，飞行时可用不同UV）
-    if (_renderFlightImage) {
-        t.colorABGR(isButtonDown(AREA_DPAD_C) ? cPressed : cReleased);
-        drawRectangleArea(t, aJump, imageU + imageSize * 4, imageV + imageSize, (float)imageSize); // 飞行跳跃图标
-    } else {
-        t.colorABGR(isButtonDown(AREA_DPAD_C) ? cPressed : cReleased);
-        drawRectangleArea(t, aJump, imageU + imageSize * 4, imageV, (float)imageSize); // 普通跳跃图标
-    }
-
-    // 飞行下降（仅在飞行模式显示）
-    if (_renderFlightImage) {
-        t.colorABGR(isButtonDown(AREA_DPAD_FLY_DOWN) ? cPressed : cReleased);
-        drawRectangleArea(t, aFlyDown, imageU + imageSize * 3, imageV + imageSize, (float)imageSize); // 借用下箭头UV
-    }
-
-    // 暂停、聊天按钮不变
-    if (!_minecraft->screen) {
-        t.colorABGR(0xFFFFFFFF);
-        drawRectangleArea(t, aPause, 200, 64, 18.0f);
-        drawRectangleArea(t, aChat,  200, 82, 18.0f);
-    }
-
-    t.draw();
+	glEnable2(GL_CULL_FACE);
 }

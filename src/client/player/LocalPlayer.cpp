@@ -513,6 +513,8 @@ void LocalPlayer::aiStep() {
 			else
 				sprintDoubleTapTimer = 7;
 		}
+		if (input->wantSprint && forwardHeld && minecraft->options.getBooleanValue(OPTIONS_ALLOW_SPRINT))
+			sprinting = true;
 		if (!forwardHeld) {
 			sprinting = false;
 		}

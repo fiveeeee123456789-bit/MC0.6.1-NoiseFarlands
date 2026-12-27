@@ -1068,6 +1068,7 @@ void Minecraft::setScreen( Screen* screen )
 	Mouse::reset();
 	Multitouch::reset();
 	Multitouch::resetThisUpdate();
+	Multitouch::orphanAll();   // 切换界面时仍按着的手指不再作用于游戏
 
 	if (screenMutex) {
 		hasScheduledScreen = true;

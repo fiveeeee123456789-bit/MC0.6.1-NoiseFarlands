@@ -18,3 +18,7 @@ TouchPointer
 
 std::vector<MouseAction>
     Multitouch::_inputs; 
+
+short
+	Multitouch::_downX[Multitouch::MAX_POINTERS] = {0},
+	Multitouch::_downY[Multitouch::MAX_POINTERS] = {0};

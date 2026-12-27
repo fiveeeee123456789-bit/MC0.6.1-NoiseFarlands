@@ -2,6 +2,7 @@
 #include "CreditsScreen.h"
 #include "TeleportScreen.h"
 #include "../Font.h"
+#include "../../renderer/Textures.h"
 #include "../components/TextOption.h"
 #include "../../Minecraft.h"
 #include "../../Option.h"
@@ -14,7 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-static const int HeaderH = 26, TabW = 66, RowH = 24, ControlW = 150, ValueW = 46;
+static const int ListTop = 44, ListBottom = 30, RowH = 24;
 static const char* TabNames[4] = { "常规", "画面", "控制", "世界" };
 
 OptionsScreen::OptionsScreen()
@@ -35,7 +36,7 @@ void OptionsScreen::addRow(int t, OptionId id) {
 	else if (dynamic_cast<OptionString*>(opt)) {
 		r.box = new TextOption(minecraft, id);
 		r.box->hint = "";
-		r.box->width = ControlW;
+		r.box->width = 100;
 		r.box->height = 18;
 	} else return;
 	rows[t].push_back(r);
@@ -82,17 +83,29 @@ void OptionsScreen::selectTab(int t) {
 	drag = NONE;
 }
 
+// 两列排版
+int OptionsScreen::cellW() const { int w = (width - 16) / 2; return w > 170 ? 170 : w; }
+
+void OptionsScreen::cellPos(int i, int& x, int& y) const {
+	x = (i % 2 == 0) ? width / 2 - cellW() - 3 : width / 2 + 3;
+	y = ListTop + 2 + (i / 2) * RowH - (int)scroll;
+}
+
 float OptionsScreen::maxScroll() const {
-	float m = (float)(rows[tab].size() * RowH + 8 - (height - HeaderH));
+	float m = (float)(((rows[tab].size() + 1) / 2) * RowH + 4 - (height - ListTop - ListBottom));
 	return m > 0 ? m : 0;
 }
 
 void OptionsScreen::clampScroll() { scroll = Mth::clamp(scroll, 0.0f, maxScroll()); }
 
 int OptionsScreen::rowAt(int x, int y) const {
-	if (x < TabW || y < HeaderH) return -1;
-	int i = (int)(y - HeaderH - 4 + scroll) / RowH;
-	return (i >= 0 && i < (int)rows[tab].size()) ? i : -1;
+	if (y < ListTop || y >= height - ListBottom) return -1;
+	for (size_t i = 0; i < rows[tab].size(); ++i) {
+		int cx, cy;
+		cellPos((int)i, cx, cy);
+		if (x >= cx && x < cx + cellW() && y >= cy && y < cy + 20) return (int)i;
+	}
+	return -1;
 }
 
 float OptionsScreen::percentOf(const Row& r) {
@@ -125,18 +138,25 @@ std::string OptionsScreen::valueText(const Row& r, float p) {
 	return buf;
 }
 
-// 每帧读取手指位置：区分点击、滑动列表、拖动滑块
+// 每帧读取手指位置：竖着划是滚动，横着划滑块是调节
 void OptionsScreen::updateDrag() {
 	if (drag == NONE) return;
 	int x = Mouse::getX(), y = Mouse::getY();
 	toGUICoordinate(x, y);
-	if (drag == PRESS && std::abs(y - pressY) > 6) drag = SCROLL;
+	if (drag == PRESS) {
+		const int mx = std::abs(x - pressX), my = std::abs(y - pressY);
+		const bool onSlider = dragRow >= 0 &&
+			(rows[tab][dragRow].type == INT_SLIDER || rows[tab][dragRow].type == FLOAT_SLIDER);
+		if (my > 6 && my >= mx) drag = SCROLL;
+		else if (onSlider && mx > 4) drag = SLIDE;
+	}
 	if (drag == SCROLL) {
 		scroll = pressScroll + (pressY - y);
 		clampScroll();
 	} else if (drag == SLIDE) {
-		int left = width - ControlW - 8, track = ControlW - ValueW;
-		slidePercent = Mth::clamp(float(x - left) / track, 0.0f, 1.0f);
+		int cx, cy;
+		cellPos(dragRow, cx, cy);
+		slidePercent = Mth::clamp(float(x - cx - 4) / (cellW() - 8), 0.0f, 1.0f);
 	}
 }
 
@@ -158,14 +178,6 @@ void OptionsScreen::mouseClicked(int x, int y, int buttonNum) {
 	pressX = x; pressY = y; pressScroll = scroll;
 	drag = PRESS;
 	dragRow = rowAt(x, y);
-	if (dragRow >= 0) {
-		Type t = rows[tab][dragRow].type;
-		int left = width - ControlW - 8;
-		if ((t == INT_SLIDER || t == FLOAT_SLIDER) && x >= left - 6) {
-			drag = SLIDE;
-			slidePercent = Mth::clamp(float(x - left) / (ControlW - ValueW), 0.0f, 1.0f);
-		}
-	}
 }
 
 void OptionsScreen::mouseReleased(int x, int y, int buttonNum) {
@@ -176,41 +188,52 @@ void OptionsScreen::mouseReleased(int x, int y, int buttonNum) {
 	if (was == SLIDE) { applySlider(); return; }
 	if (was == SCROLL) return;
 
-	if (y < HeaderH) {
-		if (x < 56) {   // 返回
-			unfocus();
-			minecraft->options.save();
-			minecraft->soundEngine->playUI("random.click", 1, 1);
-			minecraft->setScreen(NULL);
-		}
-	} else if (x < TabW) {
-		int t = (y - HeaderH - 4) / RowH;
-		if (t >= 0 && t < 4) {
-			minecraft->soundEngine->playUI("random.click", 1, 1);
-			selectTab(t);
-		}
-	} else if (dragRow >= 0 && dragRow == rowAt(x, y)) {
-		activate(dragRow, x);
-	} else {
+	// 底部“完成”
+	if (y >= height - 25 && y < height - 5 && std::abs(x - width / 2) <= 100) {
 		unfocus();
+		minecraft->options.save();
+		minecraft->soundEngine->playUI("random.click", 1, 1);
+		minecraft->setScreen(NULL);
+		return;
 	}
+	// 分类按钮
+	if (y >= 18 && y < 38) {
+		const int tw = (width - 16) / 4 > 84 ? 84 : (width - 16) / 4;
+		const int rel = x - (width / 2 - tw * 2);
+		if (rel >= 0 && rel < tw * 4) {
+			minecraft->soundEngine->playUI("random.click", 1, 1);
+			selectTab(rel / tw);
+			return;
+		}
+	}
+	if (dragRow >= 0 && dragRow == rowAt(x, y)) activate(dragRow, x);
+	else unfocus();
 }
 
 void OptionsScreen::activate(int i, int x) {
 	Row& r = rows[tab][i];
+	int cx, cy;
+	cellPos(i, cx, cy);
 	if (r.type == TEXT) {
-		if (x >= width - ControlW - 8) r.box->setFocus(minecraft);
+		if (x >= cx + cellW() / 2) r.box->setFocus(minecraft);
 		else unfocus();
 		return;
 	}
 	unfocus();
+	if (r.type == INT_SLIDER || r.type == FLOAT_SLIDER) {
+		dragRow = i;
+		slidePercent = Mth::clamp(float(x - cx - 4) / (cellW() - 8), 0.0f, 1.0f);
+		applySlider();
+		return;
+	}
+	if (r.type == TELEPORT && !minecraft->level) return;
+	minecraft->soundEngine->playUI("random.click", 1, 1);
 	if (r.type == TOGGLE) {
-		minecraft->soundEngine->playUI("random.click", 1, 1);
 		minecraft->options.toggle(r.id);
 		minecraft->options.save();
 	} else if (r.type == CREDITS) {
 		minecraft->setScreen(new CreditsScreen());
-	} else if (r.type == TELEPORT && minecraft->level) {
+	} else if (r.type == TELEPORT) {
 		minecraft->setScreen(new TeleportScreen(minecraft));
 	}
 }
@@ -241,60 +264,67 @@ void OptionsScreen::removed() {
 	minecraft->options.save();
 }
 
+// 原版石头按钮：state 0=凹陷深色 1=普通 2=高亮
+void OptionsScreen::mcButton(int x, int y, int w, int state) {
+	minecraft->textures->loadAndBindTexture("gui/gui.png");
+	glColor4f2(1, 1, 1, 1);
+	const int half = w / 2;
+	blit(x, y, 0, 46 + state * 20, half, 20, half, 20);
+	blit(x + half, y, 200 - (w - half), 46 + state * 20, w - half, 20, w - half, 20);
+}
+
 void OptionsScreen::render(int xm, int ym, float a) {
 	updateDrag();
 	clampScroll();
 	Font* f = minecraft->font;
 
-	fill(0, 0, width, height, 0xff202225);
+	// 游戏中半透明压暗，主菜单用泥土背景
+	if (minecraft->level) fillGradient(0, 0, width, height, 0xc0101010, 0xd0101010);
+	else renderDirtBackground(0);
 
-	// 右侧列表（裁剪在标题栏下面）
 	float scale = minecraft->height / (float)height;
+	fill(0, ListTop, width, height - ListBottom, 0x80000000);
 	glEnable(GL_SCISSOR_TEST);
-	glScissor((int)(TabW * scale), 0, (int)((width - TabW) * scale), (int)((height - HeaderH) * scale));
+	glScissor(0, (int)(ListBottom * scale), minecraft->width, (int)((height - ListTop - ListBottom) * scale));
+	const int cw = cellW();
 	for (size_t i = 0; i < rows[tab].size(); ++i) {
 		Row& r = rows[tab][i];
-		int y = HeaderH + 4 + (int)i * RowH - (int)scroll;
-		if (y + RowH < HeaderH || y > height) continue;
-		fill(TabW + 4, y, width - 4, y + RowH - 2, 0xff2f3136);
-		drawString(f, r.label, TabW + 10, y + 7, 0xffffffff);
-		int left = width - ControlW - 8;
+		int x, y;
+		cellPos((int)i, x, y);
+		if (y + 20 < ListTop || y > height - ListBottom) continue;
 
 		if (r.type == TOGGLE) {
-			bool on = minecraft->options.getBooleanValue(r.id);
-			int bx = width - 52;
-			fill(bx, y + 4, bx + 44, y + 18, on ? 0xff3ba55d : 0xff5c5f66);
-			int knob = on ? bx + 30 : bx + 2;
-			fill(knob, y + 6, knob + 12, y + 16, 0xffffffff);
-			drawString(f, on ? "开" : "关", bx - 14, y + 7, on ? 0xff7ee2a0 : 0xffaaaaaa);
+			mcButton(x, y, cw, 1);
+			const bool on = minecraft->options.getBooleanValue(r.id);
+			drawCenteredString(f, r.label + ": " + (on ? "开" : "关"), x + cw / 2, y + 6, 0xffe0e0e0);
 		} else if (r.type == INT_SLIDER || r.type == FLOAT_SLIDER) {
-			bool sliding = drag == SLIDE && dragRow == (int)i;
-			float p = sliding ? slidePercent : percentOf(r);
-			int track = ControlW - ValueW;
-			int knob = left + (int)(p * track);
-			fill(left, y + 9, left + track, y + 13, 0xff5c5f66);
-			fill(left, y + 9, knob, y + 13, 0xff3ba55d);
-			fill(knob - 3, y + 4, knob + 3, y + 18, 0xffffffff);
-			drawString(f, valueText(r, p), left + track + 8, y + 7, 0xffffffff);
+			const bool sliding = drag == SLIDE && dragRow == (int)i;
+			const float p = sliding ? slidePercent : percentOf(r);
+			mcButton(x, y, cw, 0);
+			mcButton(x + (int)(p * (cw - 8)), y, 8, sliding ? 2 : 1);
+			drawCenteredString(f, r.label + ": " + valueText(r, p), x + cw / 2, y + 6, sliding ? 0xffffffa0 : 0xffe0e0e0);
 		} else if (r.type == TEXT) {
-			r.box->x = left;
-			r.box->y = y + 2;
+			drawString(f, r.label, x + 2, y + 6, 0xffa0a0a0);
+			r.box->x = x + cw / 2;
+			r.box->y = y;
+			r.box->width = cw - cw / 2;
+			r.box->height = 20;
 			r.box->render(minecraft, xm, ym);
 		} else {
-			drawString(f, ">", width - 18, y + 7, (r.type == TELEPORT && !minecraft->level) ? 0xff666666 : 0xffffffff);
+			const bool enabled = r.type != TELEPORT || minecraft->level;
+			mcButton(x, y, cw, enabled ? 1 : 0);
+			drawCenteredString(f, r.label + "...", x + cw / 2, y + 6, enabled ? 0xffe0e0e0 : 0xffa0a0a0);
 		}
 	}
 	glDisable(GL_SCISSOR_TEST);
 
-	// 标题栏和分类
-	fill(0, 0, width, HeaderH, 0xff111214);
-	fill(4, 4, 52, HeaderH - 4, 0xff4f545c);
-	drawCenteredString(f, "返回", 28, 9, 0xffffffff);
-	drawCenteredString(f, "选项", width / 2, 9, 0xffffffff);
-	fill(0, HeaderH, TabW, height, 0xff18191c);
+	drawCenteredString(f, "选项", width / 2, 6, 0xffffffff);
+	const int tw = (width - 16) / 4 > 84 ? 84 : (width - 16) / 4;
 	for (int t = 0; t < 4; ++t) {
-		int y = HeaderH + 4 + t * RowH;
-		if (t == tab) fill(3, y, TabW - 3, y + RowH - 2, 0xff3ba55d);
-		drawCenteredString(f, TabNames[t], TabW / 2, y + 7, t == tab ? 0xffffffff : 0xffb0b0b0);
+		const int x = width / 2 - tw * 2 + t * tw;
+		mcButton(x + 1, 18, tw - 2, t == tab ? 2 : 1);
+		drawCenteredString(f, TabNames[t], x + tw / 2, 24, t == tab ? 0xffffffa0 : 0xffe0e0e0);
 	}
+	mcButton(width / 2 - 100, height - 25, 200, 1);
+	drawCenteredString(f, "完成", width / 2, height - 19, 0xffe0e0e0);
 }

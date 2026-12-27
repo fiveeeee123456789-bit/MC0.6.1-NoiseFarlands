@@ -83,6 +83,13 @@ public:
 		return _wasReleasedThisUpdate[_clampPointerId(pointerId)];
 	}
 
+	// 手指按下时的位置；-1 表示没有有效的按下（例如界面刚切换）
+	static short getDownX(int p) { return p < 0 ? -1 : _downX[_clampPointerId(p)]; }
+	static short getDownY(int p) { return p < 0 ? -1 : _downY[_clampPointerId(p)]; }
+	static void orphanAll() {
+		for (int i = 0; i < MAX_POINTERS; ++i) _downX[i] = _downY[i] = -1;
+	}
+
 	static void reset() {
 		//LOGI("mtouch is reset\n");
 		_inputs.clear();
@@ -121,6 +128,10 @@ public:
 	static void feed(char actionButtonId, char buttonData, short x, short y, char pointerId) {
 		pointerId = _clampPointerId(pointerId);
 
+		if (actionButtonId > 0 && buttonData == MouseAction::DATA_DOWN) {
+			_downX[pointerId] = x;
+			_downY[pointerId] = y;
+		}
 		_inputs.push_back(MouseAction(actionButtonId, buttonData, x, y, pointerId));
 		g(pointerId).feed(actionButtonId, buttonData, x, y);
 
@@ -162,6 +173,8 @@ private:
 	static bool _wasReleasedThisUpdate[MAX_POINTERS];
 
 	static TouchPointer _pointers[MAX_POINTERS];
+	static short _downX[MAX_POINTERS];
+	static short _downY[MAX_POINTERS];
 	static std::vector<MouseAction> _inputs;
 
 	static int _activePointerList[MAX_POINTERS];

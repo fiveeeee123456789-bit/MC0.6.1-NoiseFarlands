@@ -90,6 +90,9 @@ public:
 private:
     // 右下方调试按钮区域
 RectangleArea _debugBtnRect;
+public:
+	bool isDebugButton(int x, int y) { return _debugBtnRect.isInside((float)x, (float)y); }
+private:
 bool _debugBtnPressed;
 	void renderVignette(float br, int w, int h);
 	void renderSlot(int slot, int x, int y, float a);

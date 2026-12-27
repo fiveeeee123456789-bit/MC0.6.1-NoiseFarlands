@@ -31,6 +31,9 @@ private:
 	struct Row { Type type; OptionId id; std::string label; TextOption* box; };
 	enum Drag { NONE, PRESS, SCROLL, SLIDE };
 
+	void mcButton(int x, int y, int w, int state);
+	int cellW() const;
+	void cellPos(int i, int& x, int& y) const;
 	void addRow(int tab, OptionId id);
 	void addAction(int tab, Type type, const std::string& label);
 	void unfocus();

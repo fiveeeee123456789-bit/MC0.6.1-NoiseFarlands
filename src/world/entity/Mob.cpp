@@ -600,6 +600,7 @@ void Mob::causeFallDamage( float distance )
 
 void Mob::travel(float xa, float ya)
 {
+	adoptVelocity();
 	if (isInWater()) {
 		float yo = y;
 		moveRelative(xa, ya, 0.02f);
