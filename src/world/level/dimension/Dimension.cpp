@@ -65,7 +65,7 @@ ChunkSource* Dimension::createRandomLevelSource() {
 
 void Dimension::updateLightRamp()
 {
-	float ambientLight = 0.05f;
+	float ambientLight = 0.08f;
 	for (int i = 0; i <= 15; /*Level::MAX_BRIGHTNESS;*/ i++) {
 		float v = (1 - i / (float) (16 /*Level::MAX_BRIGHTNESS*/));
 		// Boosted ambient lightning by ten times.

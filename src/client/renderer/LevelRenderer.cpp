@@ -663,6 +663,7 @@ void LevelRenderer::render(const AABB& b) const
 int LevelRenderer::renderChunks(int from, int to, int layer, float alpha)
 {
     _renderChunks.clear();
+    if (_renderChunks.capacity() < (size_t)(to - from)) _renderChunks.reserve((size_t)(to - from));
     int count = 0;
     Mob* player = mc->cameraTargetPlayer;
 
@@ -694,6 +695,12 @@ int LevelRenderer::renderChunks(int from, int to, int layer, float alpha)
     bool stripeFix = mc->options.getBooleanValue(OPTIONS_STRIPE_REPAIR);
 
     if (stripeFix) {
+#ifdef USE_VBO
+    // GLES1 客户端数组状态在整批区块间复用，避免每个区块反复 enable/disable。
+    glEnableClientState2(GL_VERTEX_ARRAY);
+    glEnableClientState2(GL_COLOR_ARRAY);
+    glEnableClientState2(GL_TEXTURE_COORD_ARRAY);
+#endif
     const int64_t ORIGIN_STEP = 1LL << 24; // 16,777,216
     // 计算整数原点（使用 int64_t，避免 double 转换）
     int64_t originX = ((int64_t)xOff / ORIGIN_STEP) * ORIGIN_STEP;
@@ -728,6 +735,11 @@ int LevelRenderer::renderChunks(int from, int to, int layer, float alpha)
 #endif
             glPopMatrix2();
         }
+#ifdef USE_VBO
+        glDisableClientState2(GL_VERTEX_ARRAY);
+        glDisableClientState2(GL_COLOR_ARRAY);
+        glDisableClientState2(GL_TEXTURE_COORD_ARRAY);
+#endif
 		renderSameAsLast(layer, alpha);
         return count;
 	}
@@ -735,6 +747,11 @@ int LevelRenderer::renderChunks(int from, int to, int layer, float alpha)
     // ========== 非条纹修复模式（原有逻辑，通常不会启用）==========
     // 保留原实现，但一般 stripeFix 为 true，所以这里可简略
 	if (!stripeFix) {
+#ifdef USE_VBO
+        glEnableClientState2(GL_VERTEX_ARRAY);
+        glEnableClientState2(GL_COLOR_ARRAY);
+        glEnableClientState2(GL_TEXTURE_COORD_ARRAY);
+#endif
         double xOff2 = player ? (player->xOld + (player->x - player->xOld) * alpha) : 0.0;
         double yOff2 = player ? (player->yOld + (player->y - player->yOld) * alpha) : 0.0;
         double zOff2 = player ? (player->zOld + (player->z - player->zOld) * alpha) : 0.0;
@@ -754,6 +771,11 @@ int LevelRenderer::renderChunks(int from, int to, int layer, float alpha)
 #endif
              glPopMatrix2();
         }
+#ifdef USE_VBO
+        glDisableClientState2(GL_VERTEX_ARRAY);
+        glDisableClientState2(GL_COLOR_ARRAY);
+        glDisableClientState2(GL_TEXTURE_COORD_ARRAY);
+#endif
         renderSameAsLast(layer, alpha);
         return count;
 	}
@@ -762,10 +784,6 @@ int LevelRenderer::renderChunks(int from, int to, int layer, float alpha)
 void LevelRenderer::renderChunkVBO(const RenderChunk& rc) {
     if (rc.vertexCount == 0) return;
 
-    glEnableClientState2(GL_VERTEX_ARRAY);
-    glEnableClientState2(GL_COLOR_ARRAY);
-    glEnableClientState2(GL_TEXTURE_COORD_ARRAY);
-
     const int Stride = VertexSizeBytes;
 
     glBindBuffer2(GL_ARRAY_BUFFER, rc.vboId);
@@ -773,10 +791,6 @@ void LevelRenderer::renderChunkVBO(const RenderChunk& rc) {
     glTexCoordPointer2(2, GL_FLOAT, Stride, (GLvoid*)(3 * 4));
     glColorPointer2(4, GL_UNSIGNED_BYTE, Stride, (GLvoid*)(5 * 4));
     glDrawArrays2(GL_TRIANGLES, 0, rc.vertexCount);
-
-    glDisableClientState2(GL_VERTEX_ARRAY);
-    glDisableClientState2(GL_COLOR_ARRAY);
-    glDisableClientState2(GL_TEXTURE_COORD_ARRAY);
 }
 
 void LevelRenderer::renderSameAsLast(int layer, float alpha) {

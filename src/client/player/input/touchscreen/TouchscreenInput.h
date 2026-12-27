@@ -31,11 +31,14 @@ private:
 
 	Minecraft* _minecraft;
 	Options* _options;
-	RectangleArea _stickZone, _jump, _sneak, _chat, _pause;
+	RectangleArea _stickZone, _jump, _sneak, _attack, _use, _chat, _pause, _edit;
 	float _size;
 	int _stickPointer;
 	float _stickX, _stickY, _knobX, _knobY;
 	bool _jumpHeld, _sneakHeld, _sneakToggle, _flying;
+	bool _attackHeld, _useHeld, _editing, _layoutInitialized;
+	int _dragPointer, _dragTarget;
+	float _dragX, _dragY;
 };
 
 #endif

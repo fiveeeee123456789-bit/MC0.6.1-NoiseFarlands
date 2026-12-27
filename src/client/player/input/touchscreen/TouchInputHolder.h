@@ -414,6 +414,7 @@ public:
 
 	virtual void render(float alpha) override {
 		_turnBuild.render(alpha);
+		_move.render(alpha);
 	}
 
 	virtual IMoveInput*		getMoveInput()  override { return &_move; }
