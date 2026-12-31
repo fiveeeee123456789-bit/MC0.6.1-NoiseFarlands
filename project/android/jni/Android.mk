@@ -210,7 +210,6 @@ LOCAL_SRC_FILES := ../../../src/main.cpp \
 ../../../src/world/level/Explosion.cpp \
 ../../../src/world/level/Level.cpp \
 ../../../src/world/level/LightLayer.cpp \
-../../../src/world/level/LightUpdate.cpp \
 ../../../src/world/level/MobSpawner.cpp \
 ../../../src/world/level/Region.cpp \
 ../../../src/world/level/TickNextTickData.cpp \

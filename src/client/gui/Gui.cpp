@@ -655,71 +655,68 @@ float Gui::cubeSmoothStep(float percentage, float min, float max) {
 	return (percentage) * (percentage) * (3 - 2 * (percentage));
 }
 
+static void guiRect(Tesselator& t, float x0, float y0, float x1, float y1) {
+	// 输入为屏幕像素
+	const float s = Gui::InvGuiScale;
+	t.vertex(x0 * s, y1 * s, 0); t.vertex(x1 * s, y1 * s, 0);
+	t.vertex(x1 * s, y0 * s, 0); t.vertex(x0 * s, y0 * s, 0);
+}
+
+// 屏幕中心准心：像素对齐、深色描边（任何背景都看得清），外圈显示挖掘进度
 void Gui::renderProgressIndicator( const bool isTouchInterface, const int screenWidth, const int screenHeight, float a ) {
-	ItemInstance* currentItem = minecraft->player->inventory->getSelected();
-	bool bowEquipped = currentItem != NULL ? currentItem->getItem() == Item::bow : false;
-	bool itemInUse = currentItem != NULL ? currentItem->getItem() == minecraft->player->getUseItem()->getItem() : false;
-	if ((!isTouchInterface || minecraft->options.getBooleanValue(OPTIONS_IS_JOY_TOUCH_AREA) 
-	|| (bowEquipped && itemInUse)) && !minecraft->options.getBooleanValue(OPTIONS_HIDEGUI)) {
-		minecraft->textures->loadAndBindTexture("gui/icons.png");
-		glEnable(GL_BLEND);
-		glBlendFunc2(GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_COLOR);
-		blit(screenWidth/2 - 8, screenHeight/2 - 8, 0, 0, 16, 16);
-		glDisable(GL_BLEND);
-	} else if(!bowEquipped) {
-		const float tprogress = minecraft->gameMode->destroyProgress;
-		const float alpha = Mth::clamp(minecraft->inputHolder->alpha, 0.0f, 1.0f);
-		//LOGI("alpha: %f\n", alpha);
+	if (minecraft->screen || minecraft->options.getBooleanValue(OPTIONS_HIDEGUI)) return;
 
-		if (tprogress <= 0 && minecraft->inputHolder->alpha >= 0) {
-			glDisable2(GL_TEXTURE_2D);
-			glEnable2(GL_BLEND);
-			glBlendFunc2(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			if (minecraft->hitResult.isHit())
-				glColor4f2(1, 1, 1, 0.8f * alpha);
-			else
-				glColor4f2(1, 1, 1, Mth::Min(0.4f, alpha*0.4f));
+	const float cx = (float)(minecraft->width / 2), cy = (float)(minecraft->height / 2);
+	float u = (float)(int)(minecraft->height / 360.0f + 0.5f);   // 一个“准心像素”
+	if (u < 1) u = 1;
+	const float gap = 3 * u, len = 6 * u, half = u, edge = u;
 
-			//LOGI("alpha2: %f\n", alpha);
-			const float x = InvGuiScale * minecraft->inputHolder->mousex;
-			const float y = InvGuiScale * minecraft->inputHolder->mousey;
-			glTranslatef2(x, y, 0);
-			drawArrayVT(rcFeedbackOuter.vboId, rcFeedbackOuter.vertexCount, 24);
-			glTranslatef2(-x, -y, 0);
+	const float from = minecraft->gameMode->oDestroyProgress;
+	const float to = minecraft->gameMode->destroyProgress;
+	const float progress = Mth::clamp(from + (to - from) * a, 0.0f, 1.0f);
+	const bool onEntity = minecraft->hitResult.isHit() && minecraft->hitResult.type == ENTITY;
 
-			glEnable2(GL_TEXTURE_2D);
-			glDisable(GL_BLEND);
-		} else if (tprogress > 0) {
-			const float oProgress = minecraft->gameMode->oDestroyProgress;
-			const float progress = 0.5f * (oProgress + (tprogress - oProgress) * a);
+	glDisable2(GL_TEXTURE_2D);
+	glDisable2(GL_ALPHA_TEST);
+	glDisable2(GL_CULL_FACE);
+	glEnable2(GL_BLEND);
+	glBlendFunc2(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-			//static Stopwatch w;
-			//w.start();
+	const float arms[5][4] = {
+		{ -half, -gap - len, half, -gap }, { -half, gap, half, gap + len },
+		{ -gap - len, -half, -gap, half }, { gap, -half, gap + len, half },
+		{ -half, -half, half, half },
+	};
+	Tesselator& t = Tesselator::instance;
+	t.begin();
+	t.color(0, 0, 0, 110);
+	for (int i = 0; i < 5; ++i)
+		guiRect(t, cx + arms[i][0] - edge, cy + arms[i][1] - edge, cx + arms[i][2] + edge, cy + arms[i][3] + edge);
+	if (onEntity) t.color(255, 90, 80, 255);
+	else t.color(255, 255, 255, 235);
+	for (int i = 0; i < 5; ++i)
+		guiRect(t, cx + arms[i][0], cy + arms[i][1], cx + arms[i][2], cy + arms[i][3]);
 
-			glDisable2(GL_TEXTURE_2D);
-			glColor4f2(1, 1, 1, 0.8f * alpha);
-			glEnable(GL_BLEND);
-			glBlendFunc2(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-			const float x = InvGuiScale * minecraft->inputHolder->mousex;
-			const float y = InvGuiScale * minecraft->inputHolder->mousey;
-			glPushMatrix2();
-			glTranslatef2(x, y, 0);
-			drawArrayVT(rcFeedbackOuter.vboId, rcFeedbackOuter.vertexCount, 24);
-			glScalef2(0.5f + progress, 0.5f + progress, 1);
-			//glDisable2(GL_CULL_FACE);
-			glColor4f2(1, 1, 1, 1);
-			glBlendFunc2(GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_COLOR);
-			drawArrayVT(rcFeedbackInner.vboId, rcFeedbackInner.vertexCount, 24, GL_TRIANGLE_FAN);
-			glPopMatrix2();
-
-			glDisable(GL_BLEND);
-			glEnable2(GL_TEXTURE_2D);
-
-			//w.stop();
-			//w.printEvery(100, "feedback-r ");
+	if (progress > 0) {
+		const int SEG = 40;
+		const float r0 = gap + len + 3 * u, r1 = r0 + 3 * u, s = InvGuiScale;
+		for (int i = 0; i < SEG; ++i) {
+			const float a0 = i * 6.2831853f / SEG - 1.5707963f;
+			const float a1 = (i + 1) * 6.2831853f / SEG - 1.5707963f;
+			if (i < (int)(progress * SEG + 0.5f)) t.color(255, 255, 255, 240);
+			else t.color(0, 0, 0, 70);
+			t.vertex((cx + cos(a0) * r0) * s, (cy + sin(a0) * r0) * s, 0);
+			t.vertex((cx + cos(a1) * r0) * s, (cy + sin(a1) * r0) * s, 0);
+			t.vertex((cx + cos(a1) * r1) * s, (cy + sin(a1) * r1) * s, 0);
+			t.vertex((cx + cos(a0) * r1) * s, (cy + sin(a0) * r1) * s, 0);
 		}
 	}
+	t.draw();
+
+	glDisable2(GL_BLEND);
+	glEnable2(GL_CULL_FACE);
+	glEnable2(GL_ALPHA_TEST);
+	glEnable2(GL_TEXTURE_2D);
 }
 
 void Gui::renderHearts() {

@@ -144,7 +144,10 @@ void LevelChunk::recalcHeightmap() {
                 int br = Level::MAX_BRIGHTNESS;
                 int yy = Level::DEPTH - 1;
                 do {
-                    br -= Tile::lightBlock[blocks[p + yy] & 0xff];
+                    // 与光照引擎保持一致：高度图以下每格至少衰减 1
+                    int block = Tile::lightBlock[blocks[p + yy] & 0xff];
+                    if (yy < y && block == 0) block = 1;
+                    br -= block;
                     if (br > 0) skyLight.set(x, yy, z, br);
                     yy--;
                 } while (yy > 0 && br > 0);
@@ -176,14 +179,16 @@ void LevelChunk::recalcHeight(int x, int yStart, int z) {
                 if ((heightmap[_z << 4 | _x] & 0xff) < min) min = (heightmap[_z << 4 | _x] & 0xff);
         minHeight = min;
     }
-    if (y < yOld) {
-        for (int yy = y; yy < yOld; yy++) skyLight.set(x, yy, z, 15);
-    } else {
-        level->updateLight(LightLayer::Sky, (int)xOffs, yOld, (int)zOffs, (int)xOffs, y, (int)zOffs);
-        for (int yy = yOld; yy < y; yy++) skyLight.set(x, yy, z, 0);
+    if (level->isUpdatingLights()) {
+        // 不直接改写光照值：引擎需要旧值才能正确地“收回”光
+        level->updateLight(LightLayer::Sky, xOffs, y < yOld ? y : yOld, zOffs, xOffs, y < yOld ? yOld : y, zOffs);
+        return;
     }
+
+    // 光照暂停期间（生成世界时）直接写出本列的天空光
+    for (int yy = y; yy < yOld; yy++) skyLight.set(x, yy, z, 15);
+    for (int yy = yOld; yy < y; yy++) skyLight.set(x, yy, z, 0);
     int br = 15;
-    int y0 = y;
     while (y > 0 && br > 0) {
         y--;
         int block = Tile::lightBlock[getTile(x, y, z)];
@@ -191,10 +196,6 @@ void LevelChunk::recalcHeight(int x, int yStart, int z) {
         br -= block;
         if (br < 0) br = 0;
         skyLight.set(x, y, z, br);
-    }
-    while (y > 0 && Tile::lightBlock[getTile(x, y - 1, z)] == 0) y--;
-    if (y != y0) {
-        level->updateLight(LightLayer::Sky, (int)xOffs - 1, y, (int)zOffs - 1, (int)xOffs + 1, y0, (int)zOffs + 1);
     }
 }
 

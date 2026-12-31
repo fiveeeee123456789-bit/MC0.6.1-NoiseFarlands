@@ -438,6 +438,12 @@ void Minecraft::update() {
         }
         onGraphicsReset();
     }
+    // “平滑光照”设置 -> 渲染器；变化时重建区块
+    const bool smooth = options.getBooleanValue(OPTIONS_AMBIENT_OCCLUSION);
+    if (useAmbientOcclusion != smooth) {
+        useAmbientOcclusion = smooth;
+        if (levelRenderer && level) levelRenderer->allChanged();
+    }
 #endif
 	//LOGI("Enter Update\n");
 
@@ -874,11 +880,15 @@ void Minecraft::tickInput() {
 	
 	static bool prevMouseDownLeft = false;
 
-	if (Mouse::getButtonState(MouseAction::ACTION_LEFT) == 0) {
+	// 触屏下每根手指都会改写 Mouse 状态，不能用它判断是否停止动作
+	if (!useTouchscreen() && Mouse::getButtonState(MouseAction::ACTION_LEFT) == 0) {
 		gameMode->stopDestroyBlock();
 	}
 
-	if (!Mouse::isButtonDown(MouseAction::ACTION_RIGHT)) {
+	const bool useHeld = useTouchscreen()
+		? (inputHolder && inputHolder->isUseHeld())
+		: Mouse::isButtonDown(MouseAction::ACTION_RIGHT);
+	if (!useHeld) {
 		gameMode->releaseUsingItem(player);
 	}
 

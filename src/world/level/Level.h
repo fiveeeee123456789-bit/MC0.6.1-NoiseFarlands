@@ -10,7 +10,9 @@
 #include "ChunkPos.h"
 #include "TickNextTickData.h"
 #include "storage/LevelData.h"
-#include "LightUpdate.h"
+#include "LightLayer.h"
+#include "chunk/LevelChunk.h"
+#include "lighting/LightEngine.h"
 #include "LevelSource.h"
 #include "../Pos.h"
 #include "../../SharedConstants.h"
@@ -38,7 +40,6 @@ typedef std::vector<Player*> PlayerList;
 typedef std::vector<LevelListener*> ListenerList;
 typedef std::set<ChunkPos> ChunkPosSet;
 typedef std::set<TickNextTickData> TickDataSet;
-typedef std::vector<LightUpdate> LightUpdateList;
 
 typedef struct PRInfo {
     PRInfo(Entity* e, int ticks): e(e), ticks(ticks) {}
@@ -120,7 +121,7 @@ public:
     bool updateLights();
     void setUpdateLights(bool doUpdate);
     void updateLight(const LightLayer& layer, int64_t x0, int y0, int64_t z0, int64_t x1, int y1, int64_t z1);
-    void updateLight(const LightLayer& layer, int64_t x0, int y0, int64_t z0, int64_t x1, int y1, int64_t z1, bool join);
+    bool isUpdatingLights() const { return _updateLights; }
     HitResult clip(const Vec3& a, const Vec3& b, bool liquid = false, bool solidOnly = false);
     bool addEntity(Entity* e);
     void removeEntity(Entity* e);
@@ -261,10 +262,10 @@ private:
     EntityList  _es;
     TickDataSet _tickNextTickSet;
     ChunkPosSet _chunksToPoll;
-    LightUpdateList _lightUpdates;
+    LightEngine _skyLightEngine;
+    LightEngine _blockLightEngine;
     EntityMap _pendingEntityData;
     bool _updateLights;
-    int  _maxRecurse;
     bool _isNew;
     bool _nightMode;
     PathFinder* _pathFinder;

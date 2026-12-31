@@ -267,20 +267,22 @@ public:
 	virtual bool tickBuild(Player* player, BuildActionIntention* bai) override {
     _lastPlayer = player;
 
-    // 独立触控按钮走原版 BuildActionIntention 管线：攻击=破坏/攻击，使用=放置/交互。
-    if (_ui && _ui->isAttackHeld()) {
-        int flags = BuildActionIntention::BAI_REMOVE | BuildActionIntention::BAI_ATTACK;
-        if (_ui->isAttackFirst()) flags |= BuildActionIntention::BAI_FIRSTREMOVE;
-        *bai = BuildActionIntention(flags);
-        _ui->markAttackHandled();
-        return true;
+    // 左右键走原版 BuildActionIntention 管线
+    if (_ui) {
+        const TouchActionButton::Action left = _ui->attackButton().poll(0);
+        if (left != TouchActionButton::NONE) {
+            // 只有按下那一刻带 ATTACK，按住时只挖方块，不会每刻重复攻击实体
+            int flags = BuildActionIntention::BAI_REMOVE;
+            if (left == TouchActionButton::PRESS)
+                flags |= BuildActionIntention::BAI_FIRSTREMOVE | BuildActionIntention::BAI_ATTACK;
+            *bai = BuildActionIntention(flags);
+            return true;
+        }
+        if (_ui->useButton().poll(5) != TouchActionButton::NONE) {   // 按住每 5 刻连放一次
+            *bai = BuildActionIntention(BuildActionIntention::BAI_BUILD | BuildActionIntention::BAI_INTERACT);
+            return true;
+        }
     }
-    if (_ui && _ui->isUsePressed()) {
-        *bai = BuildActionIntention(BuildActionIntention::BAI_BUILD | BuildActionIntention::BAI_INTERACT);
-        _ui->markUseHandled();
-        return true;
-    }
-    if (_ui) _ui->resetActionEdges();
 
     if(state == State_Destroy){
         if(!_sentFirstRemove){
@@ -430,6 +432,8 @@ public:
 	virtual void render(float alpha) override {
 		_turnBuild.render(alpha);
 	}
+
+	virtual bool isUseHeld() override { return _move.useButton().held(); }
 
 	virtual IMoveInput*		getMoveInput()  override { return &_move; }
 	virtual ITurnInput*		getTurnInput()  override { return &_turnBuild; }

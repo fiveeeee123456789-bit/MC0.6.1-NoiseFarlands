@@ -22,6 +22,9 @@ public:
 
 	virtual void render(float alpha) {}
 
+	// 触屏右键是否按住（决定是否停止吃东西 / 拉弓）
+	virtual bool isUseHeld() { return false; }
+
 	virtual bool allowPicking() { 
 		mousex = Mouse::getX();
 		mousey = Mouse::getY();

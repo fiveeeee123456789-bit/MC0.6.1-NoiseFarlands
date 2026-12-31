@@ -18,7 +18,7 @@ TouchscreenInput_TestFps::TouchscreenInput_TestFps(Minecraft* mc, Options* optio
 :	_minecraft(mc), _options(options),
 	_stickZone(0, 0, 0, 0), _jump(0, 0, 0, 0), _sneak(0, 0, 0, 0), _attack(0, 0, 0, 0), _use(0, 0, 0, 0), _chat(0, 0, 0, 0), _pause(0, 0, 0, 0),
 	_size(1), _stickPointer(-1), _stickX(0), _stickY(0), _knobX(0), _knobY(0),
-	_jumpHeld(false), _sneakHeld(false), _attackHeld(false), _useHeld(false), _attackWasHeld(false), _useWasHeld(false), _sneakToggle(false), _flying(false),
+	_jumpHeld(false), _sneakHeld(false), _sneakToggle(false), _flying(false),
 	_editPointer(-1), _editTarget(-1), _editLastX(0), _editLastY(0)
 {
 	for (int i = 0; i < 5; ++i) { _layoutOffsetX[i] = 0; _layoutOffsetY[i] = 0; }
@@ -40,8 +40,8 @@ void TouchscreenInput_TestFps::layout() {
 	// 2×2 操作区：两列之间留出间距，避免四个圆形按钮互相覆盖。
 	place(_jump,  left ? b * 0.45f : w - b * 1.45f, h - b * 1.45f, b, b);
 	place(_sneak, left ? b * 1.70f : w - b * 2.70f, h - b * 1.45f, b, b);
-	place(_attack, left ? b * 0.45f : w - b * 1.45f, h - b * 2.70f, b, b);
-	place(_use, left ? b * 1.70f : w - b * 2.70f, h - b * 2.70f, b, b);
+	place(_attack, left ? b * 0.45f : w - b * 2.70f, h - b * 2.70f, b, b);
+	place(_use, left ? b * 1.70f : w - b * 1.45f, h - b * 2.70f, b, b);
 
 	float s = 18.0f * Gui::GuiScale;
 	place(_chat,  w / 2 - s - 4, 4, s, s);
@@ -68,7 +68,9 @@ void TouchscreenInput_TestFps::releaseAllKeys() {
 	xa = ya = 0;
 	jumping = sneaking = wantUp = wantDown = isChangingFlightHeight = wantSprint = false;
 	_stickPointer = -1;
-	_jumpHeld = _sneakHeld = _attackHeld = _useHeld = false;
+	_jumpHeld = _sneakHeld = false;
+	_attack_.reset();
+	_use_.reset();
 }
 
 void TouchscreenInput_TestFps::onConfigChanged(const Config& c) { layout(); }
@@ -78,7 +80,9 @@ void TouchscreenInput_TestFps::tick(Player* player) {
 	if (g_touchLayoutEditMode) {
 		xa = ya = 0;
 		jumping = sneaking = wantUp = wantDown = isChangingFlightHeight = wantSprint = false;
-		_jumpHeld = _sneakHeld = _attackHeld = _useHeld = false;
+		_jumpHeld = _sneakHeld = false;
+		_attack_.reset();
+		_use_.reset();
 		RectangleArea* movable[5] = { &_stickZone, &_jump, &_sneak, &_attack, &_use };
 		const int* editIds = NULL;
 		const int editCount = Multitouch::getActivePointerIds(&editIds);
@@ -113,7 +117,8 @@ void TouchscreenInput_TestFps::tick(Player* player) {
 	}
 	xa = ya = 0;
 	wantSprint = false;
-	_jumpHeld = _sneakHeld = _attackHeld = _useHeld = false;
+	_jumpHeld = _sneakHeld = false;
+	bool attackDown = false, attackPressed = false, useDown = false, usePressed = false;
 	_flying = player->abilities.flying;
 	bool stickSeen = false;
 
@@ -143,8 +148,14 @@ void TouchscreenInput_TestFps::tick(Player* player) {
 		}
 		if ((down || Multitouch::isPressed(p)) && _jump.isInside((float)dx, (float)dy))
 			_jumpHeld = true;
-		if (down && _attack.isInside((float)dx, (float)dy)) _attackHeld = true;
-		if (down && _use.isInside((float)dx, (float)dy)) _useHeld = true;
+		if (_attack.isInside((float)dx, (float)dy)) {
+			attackDown |= down;
+			attackPressed |= Multitouch::isPressed(p);
+		}
+		if (_use.isInside((float)dx, (float)dy)) {
+			useDown |= down;
+			usePressed |= Multitouch::isPressed(p);
+		}
 		if (_sneak.isInside((float)dx, (float)dy)) {
 			if (down) _sneakHeld = true;
 			if (Multitouch::isPressed(p) && !_flying) _sneakToggle = !_sneakToggle;
@@ -160,9 +171,8 @@ void TouchscreenInput_TestFps::tick(Player* player) {
 		}
 	}
 	if (!stickSeen) _stickPointer = -1;
-	// 保留上一帧状态供 IBuildInput 生成按下沿事件
-	// 先在 tick 末尾更新边沿缓存前，tickBuild 会读取当前与上一帧状态
-
+	_attack_.update(attackDown, attackPressed);
+	_use_.update(useDown, usePressed);
 
 	jumping = _jumpHeld;   // 连点两下仍可切换飞行
 	wantUp = _flying && _jumpHeld;
@@ -193,6 +203,50 @@ static void arrow(Tesselator& t, float cx, float cy, float s, int dir) {
 	vert(t, cx, tip);
 	if (dir < 0) { vert(t, cx - s * 0.6f, base); vert(t, cx + s * 0.6f, base); }
 	else         { vert(t, cx + s * 0.6f, base); vert(t, cx - s * 0.6f, base); }
+}
+
+static void quad(Tesselator& t, float x0, float y0, float x1, float y1) {
+	vert(t, x0, y0); vert(t, x1, y0); vert(t, x1, y1);
+	vert(t, x0, y0); vert(t, x1, y1); vert(t, x0, y1);
+}
+
+// 圆角矩形（按扇形铺满，半透明下不会重叠变深）
+static void roundRect(Tesselator& t, float cx, float cy, float hw, float hh, float r, int color) {
+	t.colorABGR(color);
+	const float ox[4] = { hw - r, r - hw, r - hw, hw - r };
+	const float oy[4] = { hh - r, hh - r, r - hh, r - hh };
+	float px[20], py[20];
+	for (int c = 0; c < 4; ++c)
+		for (int i = 0; i < 5; ++i) {
+			const float a = (c * 4 + i) * 1.5707963f / 4;
+			px[c * 5 + i] = cx + ox[c] + std::cos(a) * r;
+			py[c * 5 + i] = cy + oy[c] + std::sin(a) * r;
+		}
+	for (int i = 0; i < 20; ++i) {
+		vert(t, cx, cy);
+		vert(t, px[(i + 1) % 20], py[(i + 1) % 20]);
+		vert(t, px[i], py[i]);
+	}
+}
+
+// 鼠标图标按键：side = -1 高亮左键，1 高亮右键
+static void mouseKey(Tesselator& t, const RectangleArea& r, float s, int side, bool held, int accent) {
+	const float cx = (r._x0 + r._x1) * 0.5f, cy = (r._y0 + r._y1) * 0.5f;
+	const float grow = held ? 0.94f : 1.0f;
+	roundRect(t, cx, cy, s * 0.50f * grow, s * 0.50f * grow, s * 0.18f, held ? 0xc0ffffff : 0x70101010);
+	const int line = held ? 0xff202020 : 0xf0ffffff;
+	const int body = held ? 0x60000000 : 0x50ffffff;
+	const float w = s * 0.21f * grow, h = s * 0.31f * grow;
+	roundRect(t, cx, cy, w + s * 0.025f, h + s * 0.025f, w, line);                 // 描边
+	roundRect(t, cx, cy, w, h, w * 0.92f, held ? 0xffe8e8e8 : 0xe0303030);         // 机身
+	t.colorABGR(body);
+	quad(t, cx - w * 0.85f, cy + h * 0.05f, cx + w * 0.85f, cy + h * 0.55f);
+	// 高亮的按键
+	const float x0 = side < 0 ? cx - w * 0.82f : cx + w * 0.08f;
+	roundRect(t, x0 + w * 0.37f, cy - h * 0.45f, w * 0.37f, h * 0.36f, w * 0.28f, accent);
+	t.colorABGR(line);
+	quad(t, cx - s * 0.012f, cy - h, cx + s * 0.012f, cy - h * 0.02f);             // 中缝
+	quad(t, cx - w, cy - h * 0.04f, cx + w, cy + h * 0.02f);                       // 按键分界
 }
 
 void TouchscreenInput_TestFps::render(float a) {
@@ -234,44 +288,10 @@ void TouchscreenInput_TestFps::render(float a) {
 		circle(t, _use.centerX(), _use.centerY(), _size * 0.62f, 0x8080d8ff);
 	}
 
-	// 攻击：独立的十字镐形标记（斜柄 + 镐头），与使用键明显区分
-	cx = _attack.centerX(); cy = _attack.centerY();
-	circle(t, cx, cy, _size * 0.48f, _attackHeld ? 0xb0ffb060 : 0x80503020);
-	t.colorABGR(0xffffe0b0);
-	vert(t, cx - _size*.20f, cy + _size*.20f); vert(t, cx - _size*.13f, cy + _size*.27f); vert(t, cx + _size*.19f, cy - _size*.19f);
-	vert(t, cx - _size*.20f, cy + _size*.20f); vert(t, cx + _size*.19f, cy - _size*.19f); vert(t, cx + _size*.12f, cy - _size*.26f);
-	vert(t, cx - _size*.23f, cy - _size*.08f); vert(t, cx - _size*.15f, cy - _size*.18f); vert(t, cx + _size*.25f, cy - _size*.10f);
-
-	// 使用：方块轮廓标记
-	cx = _use.centerX(); cy = _use.centerY();
-	circle(t, cx, cy, _size * 0.48f, _useHeld ? 0xb080d8ff : 0x80406070);
-	t.colorABGR(0xffe0f5ff);
-	vert(t,cx,cy-_size*.23f); vert(t,cx+_size*.20f,cy-_size*.12f); vert(t,cx,cy);
-	vert(t,cx+_size*.20f,cy-_size*.12f); vert(t,cx+_size*.20f,cy+_size*.13f); vert(t,cx,cy+_size*.24f);
-	vert(t,cx,cy); vert(t,cx,cy+_size*.24f); vert(t,cx-_size*.20f,cy+_size*.13f);
-	vert(t,cx-_size*.20f,cy+_size*.13f); vert(t,cx-_size*.20f,cy-_size*.12f); vert(t,cx,cy-_size*.23f);
+	// 左键（破坏/攻击）与右键（放置/使用）
+	mouseKey(t, _attack, _size, -1, _attack_.held(), 0xff3c9cff);
+	mouseKey(t, _use, _size, 1, _use_.held(), 0xffffc050);
 	t.draw();
-
-	// 经典中心准心：四段短线，中心留空，避免遮挡方块轮廓
-	if (!_minecraft->screen) {
-		const float rx = _minecraft->width * 0.5f, ry = _minecraft->height * 0.5f;
-		const float q = _size * 0.10f, arm = _size * 0.30f, thick = _size * 0.035f;
-		glDisable2(GL_TEXTURE_2D);
-		t.begin(GL_TRIANGLES); t.colorABGR(0xdfffffff);
-		// 上
-		vert(t,rx-thick,ry-q-arm); vert(t,rx+thick,ry-q-arm); vert(t,rx+thick,ry-q);
-		vert(t,rx-thick,ry-q-arm); vert(t,rx+thick,ry-q); vert(t,rx-thick,ry-q);
-		// 下
-		vert(t,rx-thick,ry+q); vert(t,rx+thick,ry+q); vert(t,rx+thick,ry+q+arm);
-		vert(t,rx-thick,ry+q); vert(t,rx+thick,ry+q+arm); vert(t,rx-thick,ry+q+arm);
-		// 左
-		vert(t,rx-q-arm,ry-thick); vert(t,rx-q,ry-thick); vert(t,rx-q,ry+thick);
-		vert(t,rx-q-arm,ry-thick); vert(t,rx-q,ry+thick); vert(t,rx-q-arm,ry+thick);
-		// 右
-		vert(t,rx+q,ry-thick); vert(t,rx+q+arm,ry-thick); vert(t,rx+q+arm,ry+thick);
-		vert(t,rx+q,ry-thick); vert(t,rx+q+arm,ry+thick); vert(t,rx+q,ry+thick);
-		t.draw(); glEnable2(GL_TEXTURE_2D);
-	}
 
 	glEnable2(GL_TEXTURE_2D);
 	if (!_minecraft->screen) {

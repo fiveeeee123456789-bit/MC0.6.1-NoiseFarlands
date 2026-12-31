@@ -43,7 +43,6 @@ Level::Level(LevelStorage* levelStorage, const std::string& levelName, const Lev
 	_chunkSource(NULL),
 	_randValue(42184323),
 	_addend(1013904223),
-	_maxRecurse(0),
 	_updateLights(true),
 	_pathFinder(NULL),
 	_spawnFriendlies(true),
@@ -1539,74 +1538,120 @@ void Level::removeTileEntity(int64_t x, int y, int64_t z) {
 	}
 }
 
-int Level::getLightsToUpdate() {
-    return _lightUpdates.size();
-}
+// ---------------- 光照 ----------------
+namespace {
 
-bool Level::updateLights() {
-    if (_maxRecurse >= 50) return false;
-    _maxRecurse++;
-    int max = 50;   // 从 500 降至 50，大幅降低峰值
-    while ((int)_lightUpdates.size() > 0) {
-        if (--max <= 0) {
-            _maxRecurse--;
-            return true;   // 没处理完，下帧继续
+// 把光照引擎接到区块存储上；缓存最近一次访问的区块，避免每格都查区块表
+class LightWorld {
+public:
+    LightWorld(Level* level, bool sky) : _level(level), _sky(sky), _cx(0), _cz(0), _chunk(NULL), _valid(false) {}
+
+    bool loaded(int64_t x, int64_t z) { return chunk(x, z) != NULL; }
+    int get(int64_t x, int y, int64_t z) { return layer(chunk(x, z)).get((int)(x & 15), y, (int)(z & 15)); }
+    void set(int64_t x, int y, int64_t z, int v) {
+        LevelChunk* c = chunk(x, z);
+        layer(c).set((int)(x & 15), y, (int)(z & 15), v);
+        c->unsaved = true;
+    }
+    int attenuation(int64_t x, int y, int64_t z) {
+        const int b = Tile::lightBlock[chunk(x, z)->getTile((int)(x & 15), y, (int)(z & 15))];
+        return b < 1 ? 1 : (b > 15 ? 15 : b);
+    }
+    int emission(int64_t x, int y, int64_t z) {
+        LevelChunk* c = chunk(x, z);
+        if (_sky) return c->isSkyLit((int)(x & 15), y, (int)(z & 15)) ? 15 : 0;
+        return Tile::lightEmission[c->getTile((int)(x & 15), y, (int)(z & 15))];
+    }
+
+private:
+    DataLayer& layer(LevelChunk* c) { return _sky ? c->skyLight : c->blockLight; }
+    LevelChunk* chunk(int64_t x, int64_t z) {
+        const int64_t cx = x >> 4, cz = z >> 4;
+        if (!_valid || cx != _cx || cz != _cz) {
+            _cx = cx; _cz = cz; _valid = true;
+            _chunk = NULL;
+            if (_level->hasChunk(cx, cz)) {
+                LevelChunk* c = _level->getChunk(cx, cz);
+                if (c && !c->isEmpty()) _chunk = c;
+            }
         }
-        LightUpdate l = _lightUpdates.back();
-        _lightUpdates.pop_back();
-        l.update(this);
+        return _chunk;
     }
-    _maxRecurse--;
-    return false;
-}
+    Level* _level;
+    bool _sky;
+    int64_t _cx, _cz;
+    LevelChunk* _chunk;
+    bool _valid;
+};
 
-void Level::setUpdateLights(bool doUpdate) {
-	_updateLights = doUpdate;
-}
+// 按 16³ 分区合并变化范围，每批只通知渲染器一次
+struct DirtySections {
+    struct Box { int64_t sx, sz; int sy; int64_t x0, x1, z0, z1; int y0, y1; };
+    std::vector<Box> boxes;
+    size_t last;
+    DirtySections() : last(0) {}
 
-void Level::updateLight(const LightLayer& layer, int64_t x0, int y0, int64_t z0, int64_t x1, int y1, int64_t z1) {
-    updateLight(layer, x0, y0, z0, x1, y1, z1, true);
-}
-
-static int maxLoop = 0;
-
-void Level::updateLight(const LightLayer& layer, int64_t x0, int y0, int64_t z0, int64_t x1, int y1, int64_t z1, bool join) {
-    if ((dimension->hasCeiling && &layer == &LightLayer::Sky) || !_updateLights) return;
-
-    maxLoop++;
-    if (maxLoop == 50) {
-        maxLoop--;
-        return;
-    }
-    int64_t xm = (x1 + x0) / 2;
-    int64_t zm = (z1 + z0) / 2;
-    if (!hasChunkAt(xm, Level::DEPTH / 2, zm)) {
-        maxLoop--;
-        return;
-    }
-    if (getChunkAt(xm, zm)->isEmpty()) {
-        maxLoop--;
-        return;
-    }
-    int count = _lightUpdates.size();
-    if (join) {
-        int toCheck = 5;
-        if (toCheck > count) toCheck = count;
-        for (int i = 0; i < toCheck; i++) {
-            LightUpdate& last = _lightUpdates[_lightUpdates.size() - i - 1];
-            if (last.layer == &layer && last.expandToContain((int)x0, y0, (int)z0, (int)x1, y1, (int)z1)) {
-                maxLoop--;
+    void add(int64_t x, int y, int64_t z) {
+        const int64_t sx = x >> 4, sz = z >> 4;
+        const int sy = y >> 4;
+        if (last >= boxes.size() || boxes[last].sx != sx || boxes[last].sy != sy || boxes[last].sz != sz) {
+            for (last = 0; last < boxes.size(); ++last)
+                if (boxes[last].sx == sx && boxes[last].sy == sy && boxes[last].sz == sz) break;
+            if (last == boxes.size()) {
+                Box b = { sx, sz, sy, x, x, z, z, y, y };
+                boxes.push_back(b);
                 return;
             }
         }
+        Box& b = boxes[last];
+        if (x < b.x0) b.x0 = x;
+        if (x > b.x1) b.x1 = x;
+        if (y < b.y0) b.y0 = y;
+        if (y > b.y1) b.y1 = y;
+        if (z < b.z0) b.z0 = z;
+        if (z > b.z1) b.z1 = z;
     }
-    _lightUpdates.push_back(LightUpdate(layer, (int)x0, y0, (int)z0, (int)x1, y1, (int)z1));
-    int max = 1000000;
-    if ((int)_lightUpdates.size() > max) {
-        LOGI("More than %d updates, aborting lighting updates\n", max);
-        _lightUpdates.clear();
+};
+
+} // namespace
+
+int Level::getLightsToUpdate() {
+    return _skyLightEngine.pending() + _blockLightEngine.pending();
+}
+
+// 返回 true 表示还有剩余工作，下一次继续
+bool Level::updateLights() {
+    const int BUDGET = 24000;   // 每次最多处理的节点数
+    if (!_skyLightEngine.hasWork() && !_blockLightEngine.hasWork()) return false;
+
+    DirtySections dirty;
+    auto onChange = [&dirty](int64_t x, int y, int64_t z) { dirty.add(x, y, z); };
+
+    LightWorld blockWorld(this, false);
+    int left = _blockLightEngine.process(blockWorld, BUDGET / 2, onChange);
+    LightWorld skyWorld(this, true);
+    left = _skyLightEngine.process(skyWorld, BUDGET / 2 + left, onChange);
+    if (left > 0) _blockLightEngine.process(blockWorld, left, onChange);
+
+    for (size_t i = 0; i < dirty.boxes.size(); ++i) {
+        const DirtySections::Box& b = dirty.boxes[i];
+        setTilesDirty(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1);
     }
-    maxLoop--;
+    return _skyLightEngine.hasWork() || _blockLightEngine.hasWork();
+}
+
+void Level::setUpdateLights(bool doUpdate) {
+    _updateLights = doUpdate;
+}
+
+void Level::updateLight(const LightLayer& layer, int64_t x0, int y0, int64_t z0, int64_t x1, int y1, int64_t z1) {
+    if (!_updateLights) return;
+    if (&layer == &LightLayer::Sky) {
+        if (dimension->hasCeiling) return;
+        _skyLightEngine.checkBox(x0, y0, z0, x1, y1, z1);
+    } else {
+        _blockLightEngine.checkBox(x0, y0, z0, x1, y1, z1);
+    }
 }
 
 bool Level::updateSkyBrightness() {

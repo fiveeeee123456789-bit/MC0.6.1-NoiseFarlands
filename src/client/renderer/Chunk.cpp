@@ -90,6 +90,7 @@ void Chunk::rebuild() {
     int r = 1;
     Region region(level, x0 - r, y0 - r, z0 - r, x1 + r, y1 + r, z1 + r);
     TileRenderer tileRenderer(&region);
+    tileRenderer.beginSection(x0, y0, z0);
 
     bool doRenderLayer[NumLayers] = {true, false, false};
     for (int l = 0; l < NumLayers; l++) {

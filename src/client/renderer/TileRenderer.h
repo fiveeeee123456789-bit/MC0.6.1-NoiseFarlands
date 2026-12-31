@@ -3,6 +3,7 @@
 
 //package net.minecraft.client.renderer;
 #include <cstdint>
+#include <vector>
 
 class Tile;
 class FenceTile;
@@ -18,6 +19,9 @@ public:
     TileRenderer(LevelSource* level = 0);
 
     static bool stripeRepairEnabled;
+
+    // 以 (x0,y0,z0) 为最小角的 16³ 区段开启缓存
+    void beginSection(int64_t x0, int64_t y0, int64_t z0);
 
     void tesselateInWorld(Tile* tile, int64_t x, int64_t y, int64_t z, int64_t fixedTexture);
     bool tesselateInWorld(Tile* tt, int64_t x, int64_t y, int64_t z);
@@ -74,17 +78,21 @@ private:
 	bool noCulling;
 
 	bool applyAmbienceOcclusion;
-	float ll000, llx00, ll0y0, ll00z, llX00, ll0Y0, ll00Z;
-	float llxyz, llxy0, llxyZ, ll0yz, ll0yZ, llXyz, llXy0;
-	float llXyZ, llxYz, llxY0, llxYZ, ll0Yz, llXYz, llXY0;
-	float ll0YZ, llXYZ, llx0z, llX0z, llx0Z, llX0Z;
-	int64_t blsmooth;
-	float c1r, c2r, c3r, c4r;
-	float c1g, c2g, c3g, c4g;
-	float c1b, c2b, c3b, c4b;
-	bool llTrans0Yz, llTransXY0, llTransxY0, llTrans0YZ;
-	bool llTransx0z, llTransX0Z, llTransx0Z, llTransX0z;
-	bool llTrans0yz, llTransXy0, llTransxy0, llTrans0yZ;
+	float _vc[4][3];      // 平滑光照：四个顶点的颜色
+	bool _flipQuad;       // 平滑光照：是否翻转对角线
+
+	struct QuadVertex { float x, y, z, u, v; };
+	void emitQuad(const QuadVertex (&q)[4]);
+
+	// 区块构建期间的亮度/遮挡缓存，每格只向 LevelSource 查一次
+	static const int CACHE = 20;
+	std::vector<float> _cacheLight;
+	std::vector<uint8_t> _cacheFlags;
+	int64_t _cacheX, _cacheY, _cacheZ;
+	int cacheIndex(int64_t x, int64_t y, int64_t z) const;
+	float cachedLight(int64_t x, int64_t y, int64_t z);
+	bool cachedSolid(int64_t x, int64_t y, int64_t z);
+	friend struct TileLightSampler;
 };
 
 
