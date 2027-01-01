@@ -250,10 +250,8 @@ void TheEndLevelSource::prepareHeights(int64_t chunkX, int64_t chunkZ, unsigned 
 
 // 文件：src/world/level/levelgen/TheEndLevelSource.cpp
 
-void TheEndLevelSource::generateEndSpikes() {
-    if (m_spikesGenerated) return;
-    m_spikesGenerated = true;
-
+// 只写本区块内的列：不递归生成邻区块，存档重载后也不会覆盖玩家改动过的区块
+void TheEndLevelSource::generateEndSpikes(int64_t chunkX, int64_t chunkZ, unsigned char* blocks) {
     // 用世界种子初始化随机源
     Random rand(level->getSeed());
 
@@ -283,13 +281,29 @@ void TheEndLevelSource::generateEndSpikes() {
         for (int dx = -size; dx <= size; dx++) {
             for (int dz = -size; dz <= size; dz++) {
                 if (dx * dx + dz * dz > size * size) continue;  // 圆形裁剪
-                int worldX = posX + dx + offX;
-                int worldZ = posZ + dz + offZ;
-                for (int y = 0; y < height; y++) {
-                    level->setTileAndDataNoUpdate(worldX, y, worldZ,
-                        Tile::obsidian->id, 0);
-                }
+                const int64_t lx = posX + dx + offX - chunkX * 16;
+                const int64_t lz = posZ + dz + offZ - chunkZ * 16;
+                if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
+                for (int y = 0; y < height; y++)
+                    blocks[(lx << 11) | (lz << 7) | y] = (unsigned char)Tile::obsidian->id;
             }
+        }
+    }
+}
+
+// 主岛中心 (4,4) 处的返回传送门，整个放在区块 (0,0) 内
+void TheEndLevelSource::generateExitPortal(unsigned char* blocks) {
+    int ground = 127;
+    while (ground > 0 && blocks[(4 << 11) | (4 << 7) | ground] == 0) --ground;
+    int y = ground > 0 ? ground + 1 : 64;
+    if (y > 120) y = 120;
+    for (int x = 2; x <= 6; ++x) {
+        for (int z = 2; z <= 6; ++z) {
+            const int column = (x << 11) | (z << 7);
+            const bool rim = x == 2 || x == 6 || z == 2 || z == 6;
+            blocks[column | (y - 1)] = (unsigned char)Tile::obsidian->id;
+            blocks[column | y] = (unsigned char)(rim ? Tile::obsidian->id : Tile::endPortal->id);
+            for (int dy = 1; dy <= 3; ++dy) blocks[column | (y + dy)] = 0;
         }
     }
 }
@@ -311,7 +325,8 @@ LevelChunk* TheEndLevelSource::create(int64_t x, int64_t z) {
     // DataLayer 每字节存两个 4-bit nibble，0xFF = 两个 15
     memset(levelChunk->skyLight.data, 0xFF, LevelChunk::ChunkBlockCount / 2);
     // blockLight 已经是 0（构造时 setAll(0)），末地无发光方块，不需改
-    generateEndSpikes();
+    generateEndSpikes(x, z, blocks);
+    if (m_exitPortal && x == 0 && z == 0) generateExitPortal(blocks);
 
     levelChunk->recalcHeightmapOnly();
 

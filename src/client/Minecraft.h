@@ -83,6 +83,17 @@ public:
 	void hostMultiplayer(int port=19132);
 	Player* respawnPlayer(int playerId);
 	void respawnPlayer();
+
+	// 主世界 <-> 末地（实现在 travel/DimensionTravel.cpp）
+	void tickDimensionTravel();
+private:
+	void enterTheEnd();
+	void leaveTheEnd();
+	void switchActiveLevel(Level* target, double x, double y, double z);
+	Level* _overworld = NULL;       // 身处末地时暂存的主世界
+	bool _wasInPortal = false;
+	bool _pendingRespawn = false;
+public:
 	void resetPlayer(Player* player);
 	void doActuallyRespawnPlayer();
 

@@ -776,7 +776,7 @@ void GameRenderer::setupClearColor(float a) {
     fg += (sg - fg) * whiteness;
     fb += (sb - fb) * whiteness;
 
-	bool isEnd = dynamic_cast<TheEndLevelSource*>(level->getChunkSource()) != nullptr;
+	bool isEnd = level->isEndTerrain();
     if (isEnd) {
         // BE 末地: 天空纯黑 + 迷雾 #0B080C
         float sr = 0.0f, sg = 0.0f, sb = 0.0f;             // #000000

@@ -563,3 +563,6 @@ desc.seedsmelon=种出更多西瓜。
 desc.tile.melon=可切开食用。
 options.renderChunks=渲染距离
 options.showStats=显示帧率和内存
+tile.endPortal.name=末地传送门
+tile.endPortalFrame.name=末地传送门框架
+item.eyeOfEnder.name=末影之眼

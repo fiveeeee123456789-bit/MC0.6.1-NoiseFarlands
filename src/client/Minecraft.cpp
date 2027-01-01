@@ -315,6 +315,10 @@ void Minecraft::leaveGame(bool renameLevel /*=false*/)
 	bool saveLevel = level && (!level->isClientSide || renameLevel);
 
 	raknetInstance->disconnect();
+	// 在末地退出：先回主世界，走正常的保存流程
+	if (_overworld && player) leaveTheEnd();
+	_wasInPortal = _pendingRespawn = false;
+
 	if (saveLevel) {
 		// If server or wanting to save level as client, save all unsaved chunks!
 		level->getChunkSource()->saveAll(true);
@@ -525,6 +529,7 @@ void Minecraft::update() {
 void Minecraft::tick(int nTick, int maxTick) {
     TIMER_PUSH("tick-work");          // ★ 包裹整个 tick 函数体
 
+    if (!pause) tickDimensionTravel();
     if (missTime > 0) missTime--;
 #ifndef STANDALONE_SERVER
     if (!screen && player) {
@@ -1482,6 +1487,9 @@ void Minecraft::respawnPlayer() {
 	//	if (level->entities[i] == player) slowCheck = true;
 	//
 	//LOGI("Has entity? %d, %d\n", level->getEntity(player->entityId), slowCheck);
+
+	// 在末地死亡：这里可能正处于末地的实体 tick 中，推迟到下一刻再换关卡
+	if (_overworld) { _pendingRespawn = true; return; }
 
 	resetPlayer(player);
 

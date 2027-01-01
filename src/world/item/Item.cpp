@@ -1,4 +1,5 @@
 #include "ItemInclude.h"
+#include "EnderEyeItem.h"
 #include "ItemCategory.h"
 #include "../level/tile/Tile.h"
 #include "ItemInstance.h"
@@ -8,6 +9,7 @@ const std::string Item::ICON_DESCRIPTION_PREFIX("item.");
 Random Item::random;
 
 Item* Item::items[MAX_ITEMS] = {NULL};
+Item* Item::eyeOfEnder = NULL;
 
 Item::Tier const Item::Tier::WOOD(0, 59, 2, 0);
 Item::Tier const Item::Tier::STONE(1, 131, 4, 1);
@@ -282,6 +284,8 @@ void Item::initItems() {
 	Item::beef_cooked = (new FoodItem(108, 8, /*FoodConstants.FOOD_SATURATION_GOOD,*/ true))->setIcon(10, 6)->setCategory(ItemCategory::FoodArmor)->setDescriptionId("beefCooked");
 	Item::chicken_raw = (new FoodItem(109, 2, /*FoodConstants.FOOD_SATURATION_LOW,*/ true))->setIcon(9, 7)->setCategory(ItemCategory::FoodArmor)->setDescriptionId("chickenRaw");
 	Item::chicken_cooked = (new FoodItem(110, 6, /*FoodConstants.FOOD_SATURATION_NORMAL,*/ true))->setIcon(10, 7)->setCategory(ItemCategory::FoodArmor)->setDescriptionId("chickenCooked");
+
+	Item::eyeOfEnder = (new EnderEyeItem(125))->setIcon(11, 9)->setCategory(ItemCategory::Tools)->setDescriptionId("eyeOfEnder");
 
 	Item::netherbrick = (new Item(149))->setIcon(5, 9)->setDescriptionId("netherbrickItem")->setCategory(ItemCategory::Structures);
 	Item::netherQuartz = (new Item(150))->setIcon(5, 10)->setDescriptionId("netherquartz")->setCategory(ItemCategory::Mechanisms);

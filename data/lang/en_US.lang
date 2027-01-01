@@ -1011,3 +1011,6 @@ desc.seedsmelon=Allows for more melons.
 desc.tile.melon=Can be cut up and eaten.
 options.renderChunks=Render Distance
 options.showStats=Show FPS and memory
+tile.endPortal.name=End Portal
+tile.endPortalFrame.name=End Portal Frame
+item.eyeOfEnder.name=Eye of Ender

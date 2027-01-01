@@ -99,6 +99,7 @@ public:
 	static const int SHAPE_STEM = 19;
     static const int SHAPE_FENCE_GATE = 21;
 	static const int SHAPE_ENTITYTILE_ANIMATED = 22;
+	static const int SHAPE_END_FRAME = 23;
 
 
 	static const int NUM_BLOCK_TYPES = 256;
@@ -167,6 +168,8 @@ public:
     static Tile* obsidian;
     static Tile* torch;
     static FireTile* fire;
+    static Tile* endPortal;
+    static Tile* endPortalFrame;
     static Tile* endStone;
     static Tile* mobSpawner;
     static Tile* stairs_wood;

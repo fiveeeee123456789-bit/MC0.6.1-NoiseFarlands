@@ -23,7 +23,7 @@ public:
 	int getTexture(LevelSource* level, int64_t x, int64_t y, int64_t z, int face);
 	int getTexture(int face, int data);
     int getColor(LevelSource* level, int64_t x, int64_t y, int64_t z) {
-    return FoliageColor::getDefaultColor(); // 与树叶、高草颜色一致
+    return FoliageColor::getGrassColor();
 	}
 
     void tick(Level* level, int64_t x, int64_t y, int64_t z, Random* random);

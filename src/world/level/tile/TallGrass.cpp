@@ -20,19 +20,19 @@ int TallGrass::getColor() {
 	/*double temp = 0.5;
 	double rain = 1.0;
 	return GrassColor.get(temp, rain);*/
-	return 0x339933;
+	return FoliageColor::getGrassColor();
 }
 
 int TallGrass::getColor( int auxData ) {
 	if(auxData == DEAD_SHRUB) return 0xffffffff;
-	return FoliageColor::getDefaultColor();
+	return FoliageColor::getGrassColor();
 }
 
 int TallGrass::getColor( LevelSource* level, int64_t x, int64_t y, int64_t z) {
 	int d = level->getData(x, y, z);
 	if (d == DEAD_SHRUB) return 0xffffff;
 
-	return 0x339933;//level->getBiome(x, z)->getGrassColor();
+	return FoliageColor::getGrassColor();//level->getBiome(x, z)->getGrassColor();
 }
 
 int TallGrass::getResource( int data, Random* random ) {

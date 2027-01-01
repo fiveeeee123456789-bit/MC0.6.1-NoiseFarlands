@@ -167,6 +167,10 @@ void Inventory::setupDefault() {
 		addItem(new ItemInstance(Tile::quartzBlock, 1, QuartzBlockTile::TYPE_LINES));
 		addItem(new ItemInstance(Tile::quartzBlock, 1, QuartzBlockTile::TYPE_CHISELED));
 
+		// 末地传送门
+		addItem(new ItemInstance(Tile::endPortalFrame));
+		addItem(new ItemInstance(Item::eyeOfEnder));
+
 		
 		
 		// Ores

@@ -23,6 +23,7 @@
 #include "../../item/SaplingTileItem.h"
 #include "../../item/ItemCategory.h"
 #include "EndStoneTile.h"
+#include "EndPortalTiles.h"
 #include "HellSandTile.h"
 
 const int Tile::RENDERLAYER_OPAQUE          = 0;
@@ -135,6 +136,8 @@ Tile* Tile::melonStem   = NULL;
 Tile* Tile::bed         = NULL;
 Tile* Tile::tallgrass   = NULL;
 Tile* Tile::endStone   = NULL;
+Tile* Tile::endPortal = NULL;
+Tile* Tile::endPortalFrame = NULL;
 Tile* Tile::trapdoor    = NULL;
 Tile* Tile::stoneBrickSmooth = NULL;
 const int STONE_BRICK_TEXTURES[] = { 6 + 16 * 3, 4 + 16 * 6, 5 + 16 * 6 };
@@ -259,6 +262,8 @@ void Tile::initTiles() {
 
 // 🛡️ 兜底：显式确保 tiles[121] 指向 endStone（防御构造器未自动注册）
 Tile::tiles[121] = Tile::endStone;
+	endPortal = (new EndPortalTile(119))->init()->setDestroyTime(-1.0f)->setLightEmission(1.0f)->setExplodeable(6000000)->setCategory(ItemCategory::Structures)->setDescriptionId("endPortal");
+	endPortalFrame = (new EndPortalFrameTile(120))->init()->setDestroyTime(-1.0f)->setLightEmission(1 / 16.0f)->setExplodeable(6000000)->setSoundType(SOUND_STONE)->setCategory(ItemCategory::Structures)->setDescriptionId("endPortalFrame");
 	stairs_sandStone = (new StairTile(128, Tile::sandStone))->init()->setCategory(ItemCategory::Structures)->setDescriptionId("stairsSandStone");//->sendTileData();
 
 	quartzBlock   = (new QuartzBlockTile(155))->init()->setSoundType(SOUND_STONE)->setDestroyTime(0.8f)->setCategory(ItemCategory::Structures)->setDescriptionId("quartzBlock");

@@ -3,6 +3,7 @@
 #include "../Minecraft.h"
 #include "Tesselator.h"
 #include "SmoothLight.h"
+#include "../../world/level/tile/EndPortalTiles.h"
 
 #include "../../world/level/LevelSource.h"
 #include "../../world/level/tile/Tile.h"
@@ -152,6 +153,17 @@ bool TileRenderer::tesselateInWorld( Tile* tt, int64_t x, int64_t y, int64_t z )
 
 	if (shape == Tile::SHAPE_BLOCK) {
 		return tesselateBlockInWorld(tt, x, y, z);
+	} else if (shape == Tile::SHAPE_END_FRAME) {
+		EndPortalFrameTile* frame = (EndPortalFrameTile*)tt;
+		bool changed = tesselateBlockInWorld(tt, x, y, z);
+		if (level->getData(x, y, z) & EndPortalFrameTile::EYE_BIT) {
+			frame->setEyeShape();
+			frame->drawingEye = true;
+			changed |= tesselateBlockInWorld(tt, x, y, z);
+			frame->drawingEye = false;
+			frame->setFrameShape();
+		}
+		return changed;
 	} else if (shape == Tile::SHAPE_WATER) {
 		return tesselateWaterInWorld(tt, x, y, z);
     } else if (shape == Tile::SHAPE_CACTUS) {
@@ -1554,7 +1566,7 @@ void TileRenderer::renderTile( Tile* tile, int64_t data )
     Tesselator& t = Tesselator::instance;
     t.color(0xff, 0xff, 0xff);
     int64_t shape = tile->getRenderShape();
-    if (shape == Tile::SHAPE_BLOCK) {
+    if (shape == Tile::SHAPE_BLOCK || shape == Tile::SHAPE_END_FRAME) {
         tile->updateDefaultShape();
         t.addOffset(-0.5f, -0.5f, -0.5f);
         t.begin();
@@ -1661,6 +1673,7 @@ void TileRenderer::renderTile( Tile* tile, int64_t data )
 bool TileRenderer::canRender( int64_t renderShape )
 {
     if (renderShape == Tile::SHAPE_BLOCK) return true;
+    if (renderShape == Tile::SHAPE_END_FRAME) return true;
     if (renderShape == Tile::SHAPE_CACTUS) return true;
     if (renderShape == Tile::SHAPE_STAIRS) return true;
     if (renderShape == Tile::SHAPE_FENCE) return true;
@@ -1673,7 +1686,7 @@ void TileRenderer::renderGuiTile( Tile* tile, int64_t data )
     // GUI 物品栏渲染，不受条纹修复影响，保持原样
     Tesselator& t = Tesselator::instance;
     int64_t shape = tile->getRenderShape();
-    if (shape == Tile::SHAPE_BLOCK) {
+    if (shape == Tile::SHAPE_BLOCK || shape == Tile::SHAPE_END_FRAME) {
         tile->updateDefaultShape();
         t.begin();
         t.addOffset(-0.5f, -0.5f, -0.5f);

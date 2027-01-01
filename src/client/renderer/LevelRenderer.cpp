@@ -1090,7 +1090,7 @@ std::string LevelRenderer::gatherStats1() {
 void LevelRenderer::renderSky(float a){
     if (mc->level->dimension->foggy) {
         // 末地：黑色天空 + 无天体
-        bool isEnd = dynamic_cast<TheEndLevelSource*>(mc->level->getChunkSource()) != nullptr;
+        bool isEnd = mc->level->isEndTerrain();
         if (isEnd) {
             // 只画纯黑天空底，不画太阳/月亮/星星
             glDisable(GL_TEXTURE_2D);

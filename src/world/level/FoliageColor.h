@@ -7,10 +7,11 @@ public:
     static int getEndGrassColor()    { return 0x8EB971; }
     static int getEndFoliageColor()  { return 0x71A74D; }
     static int getEndDeadColor()     { return 0xA17448; }
-    // Beta 1.7.3 草木色调
-    static int getEvergreenColor()  { return 0x6A9C4A; }  // 原 0x619961
-    static int getBirchColor()      { return 0x9CCE6C; }  // 原 0x80a755
-    static int getDefaultColor()    { return 0x7EC850; }  // 原 0x48b518
+    // 高版本 Java 版的森林色调（偏深的绿色）
+    static int getEvergreenColor()  { return 0x619961; }   // 云杉
+    static int getBirchColor()      { return 0x80A755; }   // 白桦
+    static int getDefaultColor()    { return 0x59AE30; }   // 橡树叶
+    static int getGrassColor()      { return 0x79C05A; }   // 草方块与高草
 
 private:
     // 防止实例化

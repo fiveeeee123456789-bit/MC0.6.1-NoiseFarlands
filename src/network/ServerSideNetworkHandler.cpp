@@ -395,6 +395,12 @@ void ServerSideNetworkHandler::handle(const RakNet::RakNetGUID& source, RequestC
     }
 }
 
+void ServerSideNetworkHandler::setActiveLevel(Level* newLevel, bool acceptPlayers)
+{
+	level = newLevel;
+	allowIncomingConnections(acceptPlayers && minecraft->options.getBooleanValue(OPTIONS_SERVER_VISIBLE));
+}
+
 void ServerSideNetworkHandler::levelGenerated( Level* level )
 {
 	this->level = level;

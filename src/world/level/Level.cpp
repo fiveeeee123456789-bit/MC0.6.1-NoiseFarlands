@@ -118,6 +118,9 @@ ChunkSource* Level::createChunkSource(){
     bool useEnd = false;
 #endif
 
+    // 末地维度：生成器外面套一层 ChunkCache，区块才会存盘
+    if (dimension->id == Dimension::THE_END) useEnd = false;
+
     if(!levelStorage){
         if(useEnd) return new TheEndLevelSource(this, levelData.getSeed());
         return dimension->createRandomLevelSource();
@@ -131,6 +134,19 @@ ChunkSource* Level::createChunkSource(){
     
     return new ChunkCache(this, chunkStorage, dimension->createRandomLevelSource());
 }
+bool Level::isEndTerrain() {
+    return dimension->id == Dimension::THE_END || (_chunkSource && _chunkSource->isEndSource());
+}
+
+void Level::detachPlayer(Player* player) {
+    Entity* e = (Entity*)player;
+    for (size_t i = 0; i < _listeners.size(); ++i) _listeners[i]->entityRemoved(e);
+    if (hasChunk(e->xChunk, e->zChunk)) getChunk(e->xChunk, e->zChunk)->removeEntity(e);
+    entities.erase(std::remove(entities.begin(), entities.end(), e), entities.end());
+    players.erase(std::remove(players.begin(), players.end(), player), players.end());
+    entityIdLookup.erase(e->entityId);
+}
+
 /*public*/
 bool Level::checkAndHandleWater(const AABB& box, const Material* material, Entity* e) {
     int x0 = Mth::floor(box.x0);
@@ -1647,7 +1663,7 @@ void Level::setUpdateLights(bool doUpdate) {
 void Level::updateLight(const LightLayer& layer, int64_t x0, int y0, int64_t z0, int64_t x1, int y1, int64_t z1) {
     if (!_updateLights) return;
     if (&layer == &LightLayer::Sky) {
-        if (dimension->hasCeiling) return;
+        if (dimension->hasCeiling || dimension->id == Dimension::THE_END) return;
         _skyLightEngine.checkBox(x0, y0, z0, x1, y1, z1);
     } else {
         _blockLightEngine.checkBox(x0, y0, z0, x1, y1, z1);

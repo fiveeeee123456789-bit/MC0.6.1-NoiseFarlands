@@ -36,7 +36,10 @@ void TouchscreenInput_TestFps::layout() {
 	_size = b;
 	const bool left = _options->getBooleanValue(OPTIONS_IS_LEFT_HANDED);
 
-	place(_stickZone, left ? w * 0.65f : 0, h * 0.40f, w * 0.35f, h * 0.60f);
+	// 固定摇杆：区域中心就是摇杆中心，区域外的触摸用来转视角
+	const float zone = b * 1.35f;
+	const float stickCx = left ? w - b * 1.75f : b * 1.75f;
+	place(_stickZone, stickCx - zone, h - b * 1.75f - zone, zone * 2, zone * 2);
 	// 2×2 操作区：两列之间留出间距，避免四个圆形按钮互相覆盖。
 	place(_jump,  left ? b * 0.45f : w - b * 1.45f, h - b * 1.45f, b, b);
 	place(_sneak, left ? b * 1.70f : w - b * 2.70f, h - b * 1.45f, b, b);
@@ -134,8 +137,8 @@ void TouchscreenInput_TestFps::tick(Player* player) {
 		if (down && _stickZone.isInside((float)dx, (float)dy) && (_stickPointer == p || _stickPointer < 0)) {
 			_stickPointer = p;
 			stickSeen = true;
-			_stickX = (float)dx;
-			_stickY = (float)dy;
+			_stickX = _stickZone.centerX();
+			_stickY = _stickZone.centerY();
 			const float radius = _size * 0.8f;
 			float vx = (x - _stickX) / radius, vy = (y - _stickY) / radius;
 			// 向上推过头 = 疾跑
@@ -261,12 +264,11 @@ void TouchscreenInput_TestFps::render(float a) {
 	glBlendFunc2(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	t.begin(GL_TRIANGLES);
 
-	// 摇杆：未按下时停在默认位置
+	// 固定摇杆
 	const bool held = _stickPointer >= 0;
-	const bool left = _options->getBooleanValue(OPTIONS_IS_LEFT_HANDED);
-	const float bx = held ? _stickX : (left ? _minecraft->width - _size * 1.6f : _size * 1.6f);
-	const float by = held ? _stickY : _minecraft->height - _size * 1.6f;
-	circle(t, bx, by, _size * 0.8f, 0x50000000);
+	const float bx = _stickZone.centerX(), by = _stickZone.centerY();
+	circle(t, bx, by, _size * 0.95f, 0x40000000);
+	circle(t, bx, by, _size * 0.8f, 0x40000000);
 	circle(t, held ? _knobX : bx, held ? _knobY : by, _size * 0.36f, held ? 0xc0ffffff : 0x80ffffff);
 
 	// 跳跃 / 上升

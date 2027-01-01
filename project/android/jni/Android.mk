@@ -20,6 +20,7 @@ LOCAL_SRC_FILES := ../../../src/main.cpp \
 ../../../src/SharedConstants.cpp \
 ../../../src/client/IConfigListener.cpp \
 ../../../src/client/Minecraft.cpp \
+../../../src/client/travel/DimensionTravel.cpp \
 ../../../src/client/MouseHandler.cpp \
 ../../../src/client/Options.cpp \
 ../../../src/client/OptionsFile.cpp \

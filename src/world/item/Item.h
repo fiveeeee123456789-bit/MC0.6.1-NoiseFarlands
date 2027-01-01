@@ -62,6 +62,7 @@ public:
 
 public:
     static Item* items[MAX_ITEMS];
+    static Item* eyeOfEnder;
 
     static Item* shovel_iron;
     static Item* pickAxe_iron;

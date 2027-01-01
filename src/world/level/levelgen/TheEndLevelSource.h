@@ -55,9 +55,13 @@ private:
     double m_worldScaleY  = 1.0;
     double m_worldScaleZ  = 1.0;
 
-    bool m_spikesGenerated = false;
     bool m_endCircles = false;
-void generateEndSpikes();
+void generateEndSpikes(int64_t chunkX, int64_t chunkZ, unsigned char* blocks);
+    void generateExitPortal(unsigned char* blocks);
+    bool m_exitPortal = false;
+public:
+    void setExitPortal(bool on) { m_exitPortal = on; }
+private:
 
     Level* level;
     Random random;

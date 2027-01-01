@@ -61,6 +61,8 @@ public:
 
 	bool allowsIncomingConnections() { return _allowIncoming; }
 	void allowIncomingConnections(bool doAllow);
+	// 维度切换：换关卡指针；在末地期间不接受别人加入
+	void setActiveLevel(Level* level, bool acceptPlayers);
 
 	Player* popPendingPlayer(const RakNet::RakNetGUID& source);
 

@@ -28,6 +28,7 @@ public:
     virtual ~ExternalFileLevelStorage();
 
     LevelData* prepareLevel(Level* level) override;
+    const std::string& getLevelPath() const { return levelPath; }
     void checkSession() {}   // 不是虚函数，不能加 override
 
     ChunkStorage* createChunkStorage(Dimension* dimension) override { return this; }

@@ -122,6 +122,10 @@ public:
     void setUpdateLights(bool doUpdate);
     void updateLight(const LightLayer& layer, int64_t x0, int y0, int64_t z0, int64_t x1, int y1, int64_t z1);
     bool isUpdatingLights() const { return _updateLights; }
+
+    bool portalTouched = false;          // 本刻有玩家处在末地传送门里
+    bool isEndTerrain();                 // 末地维度或“末地”世界类型
+    void detachPlayer(Player* player);   // 从本关卡摘下玩家但不销毁
     HitResult clip(const Vec3& a, const Vec3& b, bool liquid = false, bool solidOnly = false);
     bool addEntity(Entity* e);
     void removeEntity(Entity* e);
