@@ -81,6 +81,9 @@ public:
 	PlayerData playerData;
 	int playerDataVersion;
 	std::string levelName;
+public:
+	int himState = 0;          // 见 HimHaunting::State
+	int himX = 0, himZ = 0;    // 祭坛位置
 private:
 	long seed;
     bool m_useEndGenerator = false;  // 🔧 新增

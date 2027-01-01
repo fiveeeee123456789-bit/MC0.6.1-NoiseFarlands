@@ -3,18 +3,8 @@
 
 #include "Item.h"
 #include "../level/Level.h"
-#include "../entity/MobFactory.h"
-
-// 在 (x, y, z) 处生成一只 Him
-inline bool spawnHim(Level* level, double x, double y, double z) {
-    if (level->isClientSide) return true;
-    Mob* mob = MobFactory::CreateMob(MobTypes::Him, level);
-    if (!mob) return false;
-    mob->moveTo(x, y, z, 0, 0);
-    if (level->addEntity(mob)) return true;
-    delete mob;
-    return false;
-}
+#include "../level/HimHaunting.h"
+#include "../level/tile/Tile.h"
 
 class HimEggItem : public Item {
 public:
@@ -23,7 +13,7 @@ public:
     bool useOn(ItemInstance* item, Player*, Level* level, int x, int y, int z, int face, float, float, float) {
         static const int OFF[6][3] = { {0,-2,0}, {0,1,0}, {0,0,-1}, {0,0,1}, {-1,0,0}, {1,0,0} };
         if (face < 0 || face > 5) return false;
-        if (!spawnHim(level, x + OFF[face][0] + 0.5, y + OFF[face][1], z + OFF[face][2] + 0.5)) return false;
+        HimHaunting::summonFromEgg(level, x + OFF[face][0] + 0.5, y + OFF[face][1], z + OFF[face][2] + 0.5);
         item->count--;
         return true;
     }
@@ -40,8 +30,8 @@ inline void trySummonHim(Level* level, int x, int y, int z) {
     static const int SIDE[4][2] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
     for (int i = 0; i < 4; ++i)
         if (level->getTile(x + SIDE[i][0], top, z + SIDE[i][1]) != Tile::redstoneTorch->id) return;
-    level->setTile(x, y, z, 0);                 // 熄灭，祭坛可以重复使用
-    spawnHim(level, x + 0.5, y, z + 0.5);
+    // 一个世界只能有一座祭坛起作用
+    if (HimHaunting::summonFromAltar(level, x, y, z)) level->setTile(x, y, z, 0);
 }
 
 #endif

@@ -106,3 +106,37 @@ void renderEndPortals(Level* level, Mob* camera, float a) {
     glEnable2(GL_CULL_FACE);
     glEnable2(GL_TEXTURE_2D);
 }
+
+void renderHimLightning(Level* level, Mob* camera, float a) {
+    if (level->boltTicks <= 0 || level->boltTicks % 4 == 1) return;   // 闪烁
+    const float bx = (float)(level->boltX - (camera->xOld + (camera->x - camera->xOld) * a));
+    const float by = (float)(level->boltY - (camera->yOld + (camera->y - camera->yOld) * a));
+    const float bz = (float)(level->boltZ - (camera->zOld + (camera->z - camera->zOld) * a));
+
+    Tesselator& t = Tesselator::instance;
+    glDisable2(GL_TEXTURE_2D);
+    glDisable2(GL_CULL_FACE);
+    glEnable2(GL_BLEND);
+    glBlendFunc2(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(false);
+    t.begin();
+    for (int pass = 0; pass < 2; ++pass) {          // 外层辉光 + 内芯
+        const float w = pass ? 0.08f : 0.35f;
+        t.color(pass ? 255 : 150, pass ? 255 : 170, 255, pass ? 255 : 110);
+        float x = bx, z = bz;
+        for (int i = 0; i < 12; ++i) {
+            const float nx = bx + (hash(i, 7, 1) - 0.5f) * 3.0f, nz = bz + (hash(i, 13, 2) - 0.5f) * 3.0f;
+            const float y0 = by + i * 5.0f, y1 = y0 + 5.0f;
+            t.vertex(x - w, y0, z); t.vertex(x + w, y0, z); t.vertex(nx + w, y1, nz); t.vertex(nx - w, y1, nz);
+            t.vertex(x, y0, z - w); t.vertex(x, y0, z + w); t.vertex(nx, y1, nz + w); t.vertex(nx, y1, nz - w);
+            x = nx;
+            z = nz;
+        }
+    }
+    t.draw();
+    glDepthMask(true);
+    glBlendFunc2(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDisable2(GL_BLEND);
+    glEnable2(GL_CULL_FACE);
+    glEnable2(GL_TEXTURE_2D);
+}

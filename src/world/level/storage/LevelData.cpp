@@ -162,6 +162,9 @@ void LevelData::setTagData( CompoundTag* tag, CompoundTag* playerTag )
 {
 	if (!tag) return;
 	tag->putLong("RandomSeed", seed);
+	tag->putInt("HimState", himState);
+	tag->putInt("HimX", himX);
+	tag->putInt("HimZ", himZ);
 	tag->putInt("GameType", gameType);
 	tag->putBoolean("AllowCommands", allowCheats);
 	tag->putInt("SpawnX", xSpawn);
@@ -183,6 +186,9 @@ void LevelData::getTagData( const CompoundTag* tag )
 {
 	if (!tag) return;
 	seed = (long)tag->getLong("RandomSeed");
+	himState = tag->getInt("HimState");
+	himX = tag->getInt("HimX");
+	himZ = tag->getInt("HimZ");
 	gameType = tag->getInt("GameType");
 	allowCheats = tag->getBoolean("AllowCommands");
 	xSpawn = tag->getInt("SpawnX");

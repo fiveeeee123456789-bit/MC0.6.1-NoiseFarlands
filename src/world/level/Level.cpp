@@ -1,4 +1,5 @@
 #include "Level.h"
+#include "HimHaunting.h"
 #include "LevelListener.h"
 #include "tile/entity/TileEntity.h"
 #include "../entity/player/Player.h"
@@ -221,6 +222,8 @@ void Level::tick() {
 			TIMER_POP();
 		}
 	}
+
+	if (!isClientSide && dimension->id != Dimension::THE_END) HimHaunting::tick(this);
 
 	TIMER_PUSH("chunkSource");
 	_chunkSource->tick();

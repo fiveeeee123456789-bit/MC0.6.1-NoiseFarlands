@@ -123,6 +123,11 @@ public:
     void updateLight(const LightLayer& layer, int64_t x0, int y0, int64_t z0, int64_t x1, int y1, int64_t z1);
     bool isUpdatingLights() const { return _updateLights; }
 
+    // Him：落雷效果与出没计时（不存盘）
+    int boltTicks = 0;
+    double boltX = 0, boltY = 0, boltZ = 0;
+    int himSeen = 0, himAge = 0, himSightDelay = 600, himBuildDelay = 1200;
+
     bool portalTouched = false;          // 本刻有玩家处在末地传送门里
     bool isEndTerrain();                 // 末地维度或“末地”世界类型
     void detachPlayer(Player* player);   // 从本关卡摘下玩家但不销毁

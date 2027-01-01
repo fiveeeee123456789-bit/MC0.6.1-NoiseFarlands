@@ -322,6 +322,7 @@ levelRenderer->renderSky(a);   // 这一行搞定全部
 		TIMER_POP_PUSH("entities");
 		//mc->levelRenderer->renderEntities(cameraEntity->getPos(a), &allowAll, a);
         renderEndPortals(mc->level, cameraEntity, a);
+        renderHimLightning(mc->level, cameraEntity, a);
 		mc->levelRenderer->renderEntities(cameraEntity->getPos(a), &frustum, a);
 //        setupFog(0);
 		TIMER_POP_PUSH("particles");
@@ -794,6 +795,8 @@ void GameRenderer::setupClearColor(float a) {
         fg = 0.071f;
         fb = 0.094f;
     }
+
+    if (level->boltTicks > 8) fr = fg = fb = 0.9f;   // 闪电照亮天空
 
     if (player->isUnderLiquid(Material::water)) {
         fr = 0.02f;
