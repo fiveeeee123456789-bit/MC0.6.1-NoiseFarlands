@@ -84,14 +84,22 @@ void Button::renderFace(Minecraft* mc, int xm, int ym) {
 
 void Button::renderBg( Minecraft* minecraft, int xm, int ym )
 {
+	drawStoneButton(minecraft, getYImage(selected || hovered(minecraft, xm, ym)));
+}
+
+void Button::drawStoneButton(Minecraft* minecraft, int state)
+{
 	minecraft->textures->loadAndBindTexture("gui/gui.png");
 	glColor4f2(1, 1, 1, 1);
-
-	//printf("ButtonId: %d - Hovered? %d (cause: %d, %d, %d, %d, <> %d, %d)\n", id, hovered, x, y, x+w, y+h, xm, ym);
-	int yImage = getYImage(selected || hovered(minecraft, xm, ym));;
-
-	blit(x, y, 0, 46 + yImage * 20, width / 2, height, 0, 20);
-	blit(x + width / 2, y, 200 - width / 2, 46 + yImage * 20, width / 2, height, 0, 20);
+	// 九宫格：边框 3 像素保持原样，中间拉伸
+	const int c = 3, v = 46 + state * 20;
+	const int dx[4] = { x, x + c, x + width - c, x + width };
+	const int dy[4] = { y, y + c, y + height - c, y + height };
+	const int sx[4] = { 0, c, 200 - c, 200 };
+	const int sy[4] = { v, v + c, v + 20 - c, v + 20 };
+	for (int i = 0; i < 3; ++i)
+		for (int j = 0; j < 3; ++j)
+			blit(dx[i], dy[j], sx[i], sy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j]);
 }
 
 bool Button::hovered(Minecraft* minecraft, int xm , int ym) {
@@ -143,19 +151,8 @@ TButton::TButton( int id, int x, int y, int w, int h, const std::string& msg )
 
 void TButton::renderBg( Minecraft* minecraft, int xm, int ym )
 {
-	bool hovered = active && (minecraft->useTouchscreen()? (_currentlyDown && xm >= x && ym >= y && xm < x + width && ym < y + height) : isInside(xm, ym));
-	// bool hovered = active && (_currentlyDown && isInside(xm, ym));
-
-	minecraft->textures->loadAndBindTexture("gui/touchgui.png");
-
-	//printf("ButtonId: %d - Hovered? %d (cause: %d, %d, %d, %d, <> %d, %d)\n", id, hovered, x, y, x+w, y+h, xm, ym);
-	if (active)
-		glColor4f2(1, 1, 1, 1);
-	else
-		glColor4f2(0.5f, 0.5f, 0.5f, 1);
-
-	blit(x, y, hovered?66:0, 0, width, height, 66, 26);
-	//blit(x + w / 2, y, 200 - w / 2, 46 + yImage * 20, w / 2, h, 0, 20);
+	const bool lit = active && (minecraft->useTouchscreen()? (_currentlyDown && isInside(xm, ym)) : isInside(xm, ym));
+	drawStoneButton(minecraft, !active ? 0 : (lit || selected ? 2 : 1));
 }
 
 
@@ -199,21 +196,9 @@ void THeader::render( Minecraft* minecraft, int xm, int ym ) {
 
 void THeader::renderBg( Minecraft* minecraft, int xm, int ym )
 {
-	minecraft->textures->loadAndBindTexture("gui/touchgui.png");
-
-	//printf("ButtonId: %d - Hovered? %d (cause: %d, %d, %d, %d, <> %d, %d)\n", id, hovered, x, y, x+w, y+h, xm, ym);
-	glColor4f2(1, 1, 1, 1);
-
-	// Left cap
-	blit(x, y, 150, 26, 2, height-1, 2, 25);
-	// Middle
-	blit(x+2, y, 153, 26, width-3, height-1, 8, 25);
-	// Right cap
-	blit(x+width-2, y, 162, 26, 2, height-1, 2, 25);
-	// Shadow
-	glEnable2(GL_BLEND);
-	glBlendFunc2(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	blit(x, y+height-1, 153, 52, width, 3, 8, 3);
+	// 设置界面式的标题栏：半透明黑底
+	fill(x, y, x + width, y + height - 1, 0xb0000000);
+	fill(x, y + height - 1, x + width, y + height, 0xff6e6e6e);
 }
 
 };

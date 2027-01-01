@@ -566,3 +566,6 @@ options.showStats=显示帧率和内存
 tile.endPortal.name=末地传送门
 tile.endPortalFrame.name=末地传送门框架
 item.eyeOfEnder.name=末影之眼
+tile.notGate.name=红石火把
+item.himEgg.name=Him 生物蛋
+entity.Him.name=Him

@@ -4,6 +4,7 @@
 #include "EntityTypes.h"
 #include "animal/AnimalInclude.h"
 #include "monster/MonsterInclude.h"
+#include "monster/Him.h"
 
 class MobFactory {
 public:
@@ -41,6 +42,9 @@ public:
 				break;
 			case MobTypes::PigZombie:
 				mob = new PigZombie(level);
+				break;
+			case MobTypes::Him:
+				mob = new Him(level);
 				break;
 			default:
                 LOGE("Unknown mob type requested: %d\n", mobType);

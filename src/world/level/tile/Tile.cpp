@@ -23,6 +23,7 @@
 #include "../../item/SaplingTileItem.h"
 #include "../../item/ItemCategory.h"
 #include "EndStoneTile.h"
+#include "RedstoneTorchTile.h"
 #include "EndPortalTiles.h"
 #include "HellSandTile.h"
 
@@ -158,6 +159,7 @@ Tile* Tile::glowingObsidian = NULL;
 Tile* Tile::stairs_stoneBrickSmooth   = NULL;
 Tile* Tile::netherBrick   = NULL;
 Tile* Tile::netherrack   = NULL;
+Tile* Tile::redstoneTorch = NULL;
 Tile* Tile::stairs_netherBricks   = NULL;
 Tile* Tile::stairs_sandStone   = NULL;
 Tile* Tile::quartzBlock   = NULL;
@@ -239,6 +241,7 @@ void Tile::initTiles() {
 
 	fence		= (new FenceTile(85, 4))->init()->setDestroyTime(2.0f)->setExplodeable(5)->setSoundType(SOUND_WOOD)->setCategory(ItemCategory::Structures)->setDescriptionId("fence");
 
+	redstoneTorch = (new RedstoneTorchTile(76, 3 + 6 * 16))->init()->setDestroyTime(0)->setLightEmission(7 / 16.0f)->setSoundType(SOUND_WOOD)->setCategory(ItemCategory::Decorations)->setDescriptionId("notGate");
 	netherrack = (new Tile(87, 7 + 6 * 16, Material::stone))->init()->setDestroyTime(0.4f)->setSoundType(SOUND_STONE)->setDescriptionId("hellrock");
 	hellSand = (new HellSandTile(88, 8 + 6 * 16, Material::sand))->init()->setDestroyTime(0.5f)->setSoundType(SOUND_SAND)->setDescriptionId("hellsand");
 	

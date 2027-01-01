@@ -34,8 +34,6 @@ public:
 	bool isInGameScreen();
 
 private:
-	TextureId m_backgroundTexture;
-
 	MenuButton bHost;
 	MenuButton bJoin;
 	MenuButton bOptions;

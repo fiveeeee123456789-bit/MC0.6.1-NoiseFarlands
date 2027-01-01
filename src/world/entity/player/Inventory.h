@@ -24,6 +24,13 @@ public:
 	~Inventory();
 
 	void clearInventoryWithDefault();
+
+	// 切换创造/生存。生存背包原样收起来，切回时恢复。
+	void setCreative(bool creative);
+	bool isCreative() const { return _isCreative; }
+	// 存档读写的永远是生存背包，创造模式的清单不落盘
+	ListTag* save(ListTag* listTag);
+	void load(ListTag* inventoryList);
 	//
 	// Selection slots
 	//
@@ -47,6 +54,9 @@ public:
 	bool			canDestroy(Tile* tile);
 private:
 	void			setupDefault();
+	void			swapSurvival();     // 当前内容 <-> 收起来的生存背包
+	ItemList		_stashItems;
+	std::vector<int>	_stashLinks;
 public:
 	//ItemList armor;
 

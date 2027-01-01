@@ -859,6 +859,9 @@ void LevelRenderer::renderHit( Player* player, const HitResult& h, int mode, /*I
 
 			glPolygonOffset(-3.0f, -3.0f);
 			glEnable2(GL_POLYGON_OFFSET_FILL);
+			glEnable2(GL_ALPHA_TEST);            // 裂纹贴图的透明部分要丢弃
+			glDepthMask(false);
+			glColor4f2(1.0f, 1.0f, 1.0f, 1.0f);   // 不受之前残留颜色影响
 			t.begin();
 			t.color(1.0f, 1.0f, 1.0f, 0.5f);
 			t.noColor();
@@ -870,7 +873,8 @@ void LevelRenderer::renderHit( Player* player, const HitResult& h, int mode, /*I
 			//t.noColor();
 
 			if (tile == NULL) tile = Tile::rock;
-			const int progress = (int) (destroyProgress * 10);
+			int progress = (int) (destroyProgress * 10);
+			if (progress > 9) progress = 9;      // 贴图只有 0..9 十帧
 			tileRenderer->tesselateInWorld(tile, h.x, h.y, h.z, 15 * 16 + progress);
 
 			t.draw();
@@ -1088,6 +1092,8 @@ std::string LevelRenderer::gatherStats1() {
 
 // ==================== 完整 renderSky ====================
 void LevelRenderer::renderSky(float a){
+    // 末地没有天穹、日月星辰：背景就是清屏用的暗紫色
+    if (mc->level->isEndTerrain()) return;
     if (mc->level->dimension->foggy) {
         // 末地：黑色天空 + 无天体
         bool isEnd = mc->level->isEndTerrain();
@@ -1258,6 +1264,7 @@ void LevelRenderer::renderSunriseSunset(float a) {
 }
 
 void LevelRenderer::renderClouds(float alpha){
+    if (mc->level->isEndTerrain()) return;
     // 🧊 确保深度测试启用（防御性修复）
     glEnable(GL_DEPTH_TEST);
     // 🧊 云不写入深度缓冲（半透明物体标准做法）

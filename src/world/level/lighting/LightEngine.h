@@ -125,6 +125,7 @@ private:
         if (!w.loaded(x, z)) return;
         const int old = w.get(x, y, z);
         const int emit = w.emission(x, y, z);
+        if (emit >= 15 && old == 15) return;   // 露天格已是满值：最常见的情况
         int best = 0;
         for (int d = 0; d < 6; ++d) {
             const int64_t nx = x + DX(d), nz = z + DZ(d);

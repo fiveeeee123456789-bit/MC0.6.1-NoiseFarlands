@@ -8,6 +8,7 @@
 #include "../level/tile/Tile.h"
 #include "../entity/player/Player.h"
 
+#include "HimEggItem.h"
 class FlintAndSteelItem: public Item
 {
     typedef Item super;
@@ -32,6 +33,7 @@ public:
         if (targetType == 0) {
             level->playSound(x + 0.5, y + 0.5, z + 0.5, "fire.ignite", 1, sharedRandom.nextFloat() * 0.4f + 0.8f);
             level->setTile(x, y, z, Tile::fire->id);
+            trySummonHim(level, x, y, z);
         }
 
         instance->hurt(1);

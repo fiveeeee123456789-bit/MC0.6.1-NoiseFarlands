@@ -57,7 +57,8 @@ private:
 
     bool m_endCircles = false;
 void generateEndSpikes(int64_t chunkX, int64_t chunkZ, unsigned char* blocks);
-    void generateExitPortal(unsigned char* blocks);
+    void generateExitPortal(int64_t chunkX, int64_t chunkZ, unsigned char* blocks, unsigned char* data);
+    int m_podiumY = -1;
     bool m_exitPortal = false;
 public:
     void setExitPortal(bool on) { m_exitPortal = on; }

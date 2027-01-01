@@ -24,6 +24,8 @@ public:
     virtual void setPressed();
 
 	bool isInside(int xm, int ym);
+	// 与设置界面一致的原版石头按钮（任意尺寸）。state: 0 禁用 1 普通 2 高亮
+	void drawStoneButton(Minecraft* minecraft, int state);
 protected:
 	virtual int getYImage(bool hovered);
 	virtual void renderBg(Minecraft* minecraft, int xm, int ym);

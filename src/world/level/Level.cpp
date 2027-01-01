@@ -1671,6 +1671,12 @@ void Level::updateLight(const LightLayer& layer, int64_t x0, int y0, int64_t z0,
 }
 
 bool Level::updateSkyBrightness() {
+    // 末地：固定压低“天空光”，整体昏暗，火把等光源才显得出来
+    if (isEndTerrain()) {
+        const bool changed = skyDarken != 7;
+        skyDarken = 7;
+        return changed;
+    }
     if (!adventureSettings.doTickTime) {
         return false; // 时间冻结时不更新天空亮度
     }

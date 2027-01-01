@@ -1014,3 +1014,6 @@ options.showStats=Show FPS and memory
 tile.endPortal.name=End Portal
 tile.endPortalFrame.name=End Portal Frame
 item.eyeOfEnder.name=Eye of Ender
+tile.notGate.name=Redstone Torch
+item.himEgg.name=Him Spawn Egg
+entity.Him.name=Him

@@ -30,6 +30,7 @@ public:
 	const RectangleArea& getRectangleArea() { layout(); return _stickZone; }
 	TouchActionButton& attackButton() { return _attack_; }   // 左键：破坏 / 攻击
 	TouchActionButton& useButton() { return _use_; }         // 右键：放置 / 使用
+	bool isActionPointer(int pointer);                       // 这根手指是否按在左右键上
 
 private:
 	void layout();

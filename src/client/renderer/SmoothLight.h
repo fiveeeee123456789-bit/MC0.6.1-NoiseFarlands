@@ -42,30 +42,33 @@ inline Face compute(Sampler& s, int face, const float lo[3], const float hi[3],
     const bool inset = (face & 1) ? hi[axis] < 0.999f : lo[axis] > 0.001f;
     if (inset && s.solid(c[0], c[1], c[2])) c[axis] = base[axis];
 
-    const float centerLight = s.light(c[0], c[1], c[2]);
-    const bool centerSolid = s.solid(c[0], c[1], c[2]);
+    // 面前方 3x3 平面只采样一次，四个角共用
+    float L[3][3];
+    bool O[3][3];
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) {
+            int64_t p[3] = { c[0], c[1], c[2] };
+            p[a] += i - 1;
+            p[b] += j - 1;
+            O[i][j] = s.solid(p[0], p[1], p[2]);
+            L[i][j] = (!O[i][j] || (i == 1 && j == 1)) ? s.light(p[0], p[1], p[2]) : 0.0f;
+        }
 
     float grid[2][2];
     for (int i = 0; i < 2; ++i) {
         for (int j = 0; j < 2; ++j) {
-            int64_t p1[3] = { c[0], c[1], c[2] };
-            int64_t p2[3] = { c[0], c[1], c[2] };
-            p1[a] += i ? 1 : -1;
-            p2[b] += j ? 1 : -1;
-            const bool s1 = s.solid(p1[0], p1[1], p1[2]);
-            const bool s2 = s.solid(p2[0], p2[1], p2[2]);
-            int64_t pc[3] = { p1[0], p1[1], p1[2] };
-            pc[b] = p2[b];
+            const int u = i * 2, v = j * 2;
+            const bool s1 = O[u][1], s2 = O[1][v];
             // 两条边都被挡住时，角上的方块不可见，也不能让它的光漏过来
-            const bool sc = (s1 && s2) ? true : s.solid(pc[0], pc[1], pc[2]);
+            const bool sc = (s1 && s2) || O[u][v];
 
             float sum = 0;
             int n = 0;
-            if (!centerSolid) { sum += centerLight; ++n; }
-            if (!s1) { sum += s.light(p1[0], p1[1], p1[2]); ++n; }
-            if (!s2) { sum += s.light(p2[0], p2[1], p2[2]); ++n; }
-            if (!sc) { sum += s.light(pc[0], pc[1], pc[2]); ++n; }
-            const float avg = n ? sum / n : centerLight;
+            if (!O[1][1]) { sum += L[1][1]; ++n; }
+            if (!s1) { sum += L[u][1]; ++n; }
+            if (!s2) { sum += L[1][v]; ++n; }
+            if (!sc) { sum += L[u][v]; ++n; }
+            const float avg = n ? sum / n : L[1][1];
             const int occluders = (s1 && s2) ? 3 : (int)s1 + (int)s2 + (int)sc;
             grid[i][j] = avg * AO[occluders];
         }

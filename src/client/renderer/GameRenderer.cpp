@@ -776,16 +776,12 @@ void GameRenderer::setupClearColor(float a) {
     fg += (sg - fg) * whiteness;
     fb += (sb - fb) * whiteness;
 
-	bool isEnd = level->isEndTerrain();
-    if (isEnd) {
-        // BE 末地: 天空纯黑 + 迷雾 #0B080C
-        float sr = 0.0f, sg = 0.0f, sb = 0.0f;             // #000000
-        float fr = 0x0B/255.0f, fg = 0x08/255.0f, fb = 0x0C/255.0f; // #0B080C
-
-        Vec3 skyColor(sr, sg, sb);
-        Vec3 fogColor(fr, fg, fb);
-        // 继续使用上面已声明的 skyColor/fogColor 赋值后走后续逻辑
-	}
+    if (level->isEndTerrain()) {
+        // 原版末地的暗紫色雾 / 背景
+        fr = 0.094f;
+        fg = 0.071f;
+        fb = 0.094f;
+    }
 
     if (player->isUnderLiquid(Material::water)) {
         fr = 0.02f;

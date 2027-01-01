@@ -80,6 +80,7 @@ private:
 
 	int currentCategory;
 	CItem* currentItem;
+	int _craftHold = 0;
 	std::string currentItemDesc;
 	std::vector<Button*> currentCategoryButtons;
 	ImageButton btnClose;

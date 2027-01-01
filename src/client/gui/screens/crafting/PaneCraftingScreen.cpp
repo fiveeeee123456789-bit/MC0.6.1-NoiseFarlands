@@ -1,4 +1,5 @@
 #include "PaneCraftingScreen.h"
+#include "../../../../platform/input/Mouse.h"
 #include "../touch/TouchStartMenuScreen.h"
 #include "../../Screen.h"
 #include "../../components/NinePatch.h"
@@ -194,6 +195,15 @@ void PaneCraftingScreen::setupPositions() {
 
 void PaneCraftingScreen::tick() {
 	if (pane) pane->tick();
+
+	// 按住“合成”超过半秒后连续合成
+	int x = Mouse::getX(), y = Mouse::getY();
+	toGUICoordinate(x, y);
+	if (Mouse::isButtonDown(MouseAction::ACTION_LEFT) && btnCraft.isInside(x, y)) {
+		if (++_craftHold > 10 && _craftHold % 4 == 0) craftSelectedItem();
+	} else {
+		_craftHold = 0;
+	}
 }
 
 void PaneCraftingScreen::render(int xm, int ym, float a) {

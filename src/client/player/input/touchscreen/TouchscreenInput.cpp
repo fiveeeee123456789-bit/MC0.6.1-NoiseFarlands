@@ -67,6 +67,13 @@ bool TouchscreenInput_TestFps::isUiPointer(int p) {
 	return _minecraft->gui.getRectangleArea(0).isInside(fx, fy) || _minecraft->gui.isDebugButton(x, y);
 }
 
+bool TouchscreenInput_TestFps::isActionPointer(int p) {
+	const int x = Multitouch::getDownX(p), y = Multitouch::getDownY(p);
+	if (x < 0) return false;
+	layout();
+	return _attack.isInside((float)x, (float)y) || _use.isInside((float)x, (float)y);
+}
+
 void TouchscreenInput_TestFps::releaseAllKeys() {
 	xa = ya = 0;
 	jumping = sneaking = wantUp = wantDown = isChangingFlightHeight = wantSprint = false;

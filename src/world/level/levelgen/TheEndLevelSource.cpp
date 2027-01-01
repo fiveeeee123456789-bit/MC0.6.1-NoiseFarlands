@@ -291,20 +291,43 @@ void TheEndLevelSource::generateEndSpikes(int64_t chunkX, int64_t chunkZ, unsign
     }
 }
 
-// 主岛中心 (4,4) 处的返回传送门，整个放在区块 (0,0) 内
-void TheEndLevelSource::generateExitPortal(unsigned char* blocks) {
-    int ground = 127;
-    while (ground > 0 && blocks[(4 << 11) | (4 << 7) | ground] == 0) --ground;
-    int y = ground > 0 ? ground + 1 : 64;
-    if (y > 120) y = 120;
-    for (int x = 2; x <= 6; ++x) {
-        for (int z = 2; z <= 6; ++z) {
-            const int column = (x << 11) | (z << 7);
-            const bool rim = x == 2 || x == 6 || z == 2 || z == 6;
-            blocks[column | (y - 1)] = (unsigned char)Tile::obsidian->id;
-            blocks[column | y] = (unsigned char)(rim ? Tile::obsidian->id : Tile::endPortal->id);
-            for (int dy = 1; dy <= 3; ++dy) blocks[column | (y + dy)] = 0;
+// 原版样式的基岩祭坛（返回传送门），中心在 (0, 0)，横跨四个区块
+void TheEndLevelSource::generateExitPortal(int64_t chunkX, int64_t chunkZ, unsigned char* blocks, unsigned char* data) {
+    if (m_podiumY < 0) {
+        // 高度只由 (0,0) 处的地形决定，四个区块才能对齐
+        std::vector<unsigned char> centre(LevelChunk::ChunkBlockCount, 0);
+        prepareHeights(0, 0, &centre[0]);
+        int ground = 127;
+        while (ground > 0 && centre[ground] == 0) --ground;
+        m_podiumY = ground > 0 ? ground + 1 : 64;
+        if (m_podiumY > 118) m_podiumY = 118;
+    }
+    const int y = m_podiumY;
+    const unsigned char bedrock = (unsigned char)Tile::unbreakable->id;
+    for (int lx = 0; lx < 16; ++lx) {
+        for (int lz = 0; lz < 16; ++lz) {
+            const int64_t x = chunkX * 16 + lx, z = chunkZ * 16 + lz;
+            if (x < -3 || x > 3 || z < -3 || z > 3) continue;
+            const int r2 = (int)(x * x + z * z);
+            if (r2 > 12) continue;                               // 半径 3.5
+            const int column = (lx << 11) | (lz << 7);
+            const bool inner = r2 <= 6;                          // 半径 2.5
+            blocks[column | (y - 1)] = inner ? bedrock : (unsigned char)Tile::endStone->id;
+            blocks[column | y] = inner ? (unsigned char)Tile::endPortal->id : bedrock;
+            for (int dy = 1; dy <= 5; ++dy) blocks[column | (y + dy)] = 0;
+            if (x == 0 && z == 0)
+                for (int dy = 0; dy <= 3; ++dy) blocks[column | (y + dy)] = bedrock;
         }
+    }
+    // 中央基岩柱四面的火把（data: 1 东 2 西 3 南 4 北）
+    static const int TORCH[4][3] = { { 1, 0, 1 }, { -1, 0, 2 }, { 0, 1, 3 }, { 0, -1, 4 } };
+    for (int i = 0; i < 4; ++i) {
+        const int64_t lx = TORCH[i][0] - chunkX * 16, lz = TORCH[i][1] - chunkZ * 16;
+        if (lx < 0 || lx > 15 || lz < 0 || lz > 15) continue;
+        const int index = (int)((lx << 11) | (lz << 7) | (y + 2));
+        blocks[index] = (unsigned char)Tile::torch->id;
+        const int nibble = (TORCH[i][2]) << ((index & 1) * 4);
+        data[index >> 1] |= (unsigned char)nibble;
     }
 }
 
@@ -326,7 +349,24 @@ LevelChunk* TheEndLevelSource::create(int64_t x, int64_t z) {
     memset(levelChunk->skyLight.data, 0xFF, LevelChunk::ChunkBlockCount / 2);
     // blockLight 已经是 0（构造时 setAll(0)），末地无发光方块，不需改
     generateEndSpikes(x, z, blocks);
-    if (m_exitPortal && x == 0 && z == 0) generateExitPortal(blocks);
+    if (m_exitPortal && x >= -1 && x <= 0 && z >= -1 && z <= 0)
+    {
+        generateExitPortal(x, z, blocks, levelChunk->data.data);
+        // 生成阶段直接写出祭坛的方块光（传送门 15，火把 14）
+        for (int lx = 0; lx < 16; ++lx)
+            for (int lz = 0; lz < 16; ++lz)
+                for (int ly = m_podiumY - 1; ly <= m_podiumY + 8; ++ly) {
+                    const int wx = (int)(x * 16) + lx, wz = (int)(z * 16) + lz;
+                    const int ax = wx < 0 ? -wx : wx, az = wz < 0 ? -wz : wz;
+                    const int torch = 14 - (abs(ax + az - 1) + abs(ly - m_podiumY - 2));
+                    const int outside = ax + az > 2 ? ax + az - 2 : 0;
+                    const int portal = 15 - (outside + abs(ly - m_podiumY));
+                    const int v = torch > portal ? torch : portal;
+                    const int b = blocks[(lx << 11) | (lz << 7) | ly];
+                    if (v > 0 && b != Tile::obsidian->id && b != Tile::unbreakable->id && b != Tile::endStone->id)
+                        levelChunk->blockLight.set(lx, ly, lz, v);
+                }
+    }
 
     levelChunk->recalcHeightmapOnly();
 

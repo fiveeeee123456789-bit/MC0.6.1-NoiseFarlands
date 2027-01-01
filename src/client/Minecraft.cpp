@@ -1565,8 +1565,13 @@ void Minecraft::setIsCreativeMode(bool isCreative)
 		_isCreativeMode = isCreative;
 	}
 #endif
-	if (player)
+	if (player) {
+		if (player->inventory) {
+			player->inventory->setCreative(_isCreativeMode);
+			gui.inventoryUpdated();
+		}
 		gameMode->initAbilities(player->abilities);
+	}
 }
 
 bool Minecraft::isCreativeMode() {

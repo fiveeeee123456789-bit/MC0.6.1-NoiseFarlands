@@ -21,6 +21,56 @@ Inventory::Inventory( Player* player, bool creativeMode )
 }
 
 Inventory::~Inventory() {
+	for (size_t i = 0; i < _stashItems.size(); ++i) delete _stashItems[i];
+}
+
+void Inventory::swapSurvival() {
+	const int base = 36 + MAX_SELECTION_SIZE;
+	if (_stashItems.empty()) {
+		_stashItems.assign(base, (ItemInstance*)NULL);
+		_stashLinks.assign(MAX_SELECTION_SIZE, -1);
+	}
+	items.swap(_stashItems);
+	for (int i = 0; i < MAX_SELECTION_SIZE; ++i)
+		std::swap(linkedSlots[i].inventorySlot, _stashLinks[i]);
+	numTotalSlots = (int)items.size();
+}
+
+void Inventory::setCreative(bool creative) {
+	if (creative == _isCreative) return;
+	if (creative) {
+		swapSurvival();                 // 生存内容进 stash，items 换成暂存区
+		for (size_t i = 0; i < items.size(); ++i) delete items[i];
+		items.assign(36 + MAX_SELECTION_SIZE, (ItemInstance*)NULL);
+		numTotalSlots = (int)items.size();
+		_isCreative = true;
+		setupDefault();
+		compressLinkedSlotList(0);
+	} else {
+		for (size_t i = 0; i < items.size(); ++i) { delete items[i]; items[i] = NULL; }
+		swapSurvival();                 // 取回生存内容
+		_isCreative = false;
+	}
+	selected = 0;
+}
+
+ListTag* Inventory::save(ListTag* listTag) {
+	if (!_isCreative) return super::save(listTag);
+	swapSurvival();
+	_isCreative = false;
+	super::save(listTag);
+	_isCreative = true;
+	swapSurvival();
+	return listTag;
+}
+
+void Inventory::load(ListTag* inventoryList) {
+	if (!_isCreative) { super::load(inventoryList); return; }
+	swapSurvival();
+	_isCreative = false;
+	super::load(inventoryList);
+	_isCreative = true;
+	swapSurvival();
 }
 
 ItemInstance* Inventory::getSelected() {
@@ -170,6 +220,11 @@ void Inventory::setupDefault() {
 		// 末地传送门
 		addItem(new ItemInstance(Tile::endPortalFrame));
 		addItem(new ItemInstance(Item::eyeOfEnder));
+
+		// Him 祭坛材料与生物蛋
+		addItem(new ItemInstance(Tile::redstoneTorch));
+		addItem(new ItemInstance(Tile::netherrack));
+		addItem(new ItemInstance(Item::himEgg));
 
 		
 		

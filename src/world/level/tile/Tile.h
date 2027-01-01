@@ -158,6 +158,7 @@ public:
 	static Tile* mushroom1;
 	static Tile* mushroom2;
     static Tile* goldBlock;
+    static Tile* redstoneTorch;
     static Tile* ironBlock;
     static Tile* stoneSlab;
     static Tile* stoneSlabHalf;

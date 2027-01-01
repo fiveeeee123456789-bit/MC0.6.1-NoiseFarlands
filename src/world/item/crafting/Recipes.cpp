@@ -467,6 +467,18 @@ Recipes::Recipes()
 
 		definition('#', Item::emerald, 'X', Item::ironIngot));
 
+	// 红石火把：本版本没有红石粉，用玫瑰红代替
+	addShapedRecipe(ItemInstance(Tile::redstoneTorch, 1),
+		"X", "#",
+		definition('X', ItemInstance(Item::dye_powder, 1, DyePowderItem::RED), '#', Item::stick));
+	// 末影之眼 / 传送门框架：用现有材料代替末影珍珠和烈焰粉
+	addShapedRecipe(ItemInstance(Item::eyeOfEnder, 1),
+		" X ", "X#X", " X ",
+		definition('X', Item::goldIngot, '#', Item::emerald));
+	addShapedRecipe(ItemInstance(Tile::endPortalFrame, 1),
+		"#E#", "XXX",
+		definition('#', Tile::obsidian, 'E', Item::emerald, 'X', Tile::stoneBrick));
+
 	LOGI("%d recipes\n", (int)recipes.size());
 }
 

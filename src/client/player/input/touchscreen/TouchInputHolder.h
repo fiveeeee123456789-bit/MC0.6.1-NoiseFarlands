@@ -89,6 +89,7 @@ public:
 	}
 
 	TouchscreenInput_TestFps* _ui;
+	int _turnPointer = -1;
 
 	void addExcludeArea(IArea* area) {
 		_area.exclude(area);
@@ -131,43 +132,36 @@ public:
 		const int* pointerIds;
 		bool wasFirstMovement = false;
 		int pointerCount = Multitouch::getActivePointerIds(&pointerIds);
+		// 优先用空白处的手指转视角；没有的话，按住左右键的手指滑动也能转
+		int turnPointer = -1;
+		bool onButton = false;
 		for (int i = 0; i < pointerCount; ++i) {
-			int p = pointerIds[i];
-			int x = Multitouch::getX(p);
-			int y = Multitouch::getY(p);
-			int areaId = _model.getPointerId(x, y, p);
-
-			if (areaId == AREA_TURN && !(_ui && _ui->isUiPointer(p))) {
-				isActive = true;
-				cx = (float)x * 0.5f;
-				cy = (float)y * -0.5f;
-				wasFirstMovement = Multitouch::wasFirstMovement(p);
-				break;
-			}
+			const int p = pointerIds[i];
+			if (_model.getPointerId(Multitouch::getX(p), Multitouch::getY(p), p) != AREA_TURN) continue;
+			if (!(_ui && _ui->isUiPointer(p))) { turnPointer = p; onButton = false; break; }
+			if (turnPointer < 0 && _ui->isActionPointer(p)) { turnPointer = p; onButton = true; }
 		}
-		
+		if (turnPointer >= 0) {
+			isActive = true;
+			cx = (float)Multitouch::getX(turnPointer) * 0.5f;
+			cy = (float)Multitouch::getY(turnPointer) * -0.5f;
+			wasFirstMovement = Multitouch::wasFirstMovement(turnPointer);
+		}
+		if (turnPointer != _turnPointer) wasActive = false;   // 换了手指：重新起算，避免视角跳变
+		_turnPointer = turnPointer;
+
 		if(isActive && !wasActive){
-        _startTurnTime = now;
-        _totalMoveDelta = 0;
-        bool isInMovement = _lastPlayer ? getSpeedSquared(_lastPlayer) > 0.01f : false;
-        state = State_Deciding;
-        _canDestroy = true;   // 摇杆和视角分开了，移动中也能挖
-        
-        // 🧊 修复：每次新触摸都重置 _forceCanUse
-        // 不能让它从一个触摸周期"泄漏"到下一个
-        _forceCanUse = false;
-        
-        if(!_canDestroy && (_lastPlayer && _lastPlayer->canUseCarriedItemWhileMoving())){
-            _forceCanUse = true;
-            _canDestroy = true;
-        }
-        _sentFirstRemove = false;
-    } else if(wasActive && !isActive){
-        _sentFirstRemove = false;
-        state = State_None;
-        // 🧊 手指抬起时也重置，双保险
-        _canDestroy = false;
-        _forceCanUse = false;
+			_startTurnTime = now;
+			_totalMoveDelta = 0;
+			state = onButton ? State_Turn : State_Deciding;  // 按键手指不触发长按挖掘
+			_canDestroy = true;
+			_forceCanUse = false;
+			_sentFirstRemove = false;
+		} else if (!isActive) {
+			_sentFirstRemove = false;
+			state = State_None;
+			_canDestroy = false;
+			_forceCanUse = false;
 		}
 
 		if (MODE_DELTA == mode && (wasActive || isActive)) {
