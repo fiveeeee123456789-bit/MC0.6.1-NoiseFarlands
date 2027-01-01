@@ -62,6 +62,10 @@ public:
         return Tile::SHAPE_FIRE;
     }
 
+    int getRenderLayer() {
+        return Tile::RENDERLAYER_ALPHATEST;
+    }
+
     int getResourceCount(Random* random) {
         return 0;
     }
@@ -149,7 +153,6 @@ public:
     }
 
     void neighborChanged(Level* level, int64_t x, int64_t y, int64_t z, int type) {
-		return; //@fire
         if (!level->isSolidBlockingTile(x, y - 1, z) && !isValidFireLocation(level, x, y, z)) {
             level->setTile(x, y, z, 0);
             return;

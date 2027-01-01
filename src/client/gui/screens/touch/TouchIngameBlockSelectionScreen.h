@@ -25,7 +25,7 @@ protected:
 	virtual void mouseReleased(int x, int y, int buttonNum) override;
 	virtual void mouseWheel(int dx, int dy, int xm, int ym) override;
 private:
-	enum { CELL = 22, TABS = 6 };
+	enum { CELL = 18, TABS = 8, TAB_W = 22 };
 	void rebuild();                 // 按当前分类收集格子
 	void updateDrag();
 	void clampScroll();
@@ -33,11 +33,14 @@ private:
 	int cellAt(int x, int y) const;
 	int hotbarAt(int x, int y);
 	void drawSlot(int x, int y, const ItemInstance* item, bool highlight);
+	void drawPanel(int x, int y, int w, int h);
+	void drawIcon(const ItemInstance* item, int x, int y);
 
 	std::vector<int> _slots;        // 物品栏里的实际格号
 	int _tab;
 	bool _creative;
 	int _cols, _gridX, _gridY, _gridH, _hotbarY;
+	int _px, _py, _pw, _ph;         // 灰色面板
 	float _scroll;
 	bool _pressed, _dragging;
 	int _pressX, _pressY;

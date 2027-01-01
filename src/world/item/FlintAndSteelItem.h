@@ -9,6 +9,7 @@
 #include "../entity/player/Player.h"
 
 #include "HimEggItem.h"
+#include "../level/tile/FireTile.h"
 class FlintAndSteelItem: public Item
 {
     typedef Item super;
@@ -20,7 +21,6 @@ public:
 		setMaxDamage(64);
     }
 
-    /*
     bool useOn(ItemInstance* instance, Player* player, Level* level, int x, int y, int z, int face, float clickX, float clickY, float clickZ) {
         if (face == 0) y--;
         if (face == 1) y++;
@@ -29,17 +29,14 @@ public:
         if (face == 4) x--;
         if (face == 5) x++;
 
-        int targetType = level->getTile(x, y, z);
-        if (targetType == 0) {
-            level->playSound(x + 0.5, y + 0.5, z + 0.5, "fire.ignite", 1, sharedRandom.nextFloat() * 0.4f + 0.8f);
-            level->setTile(x, y, z, Tile::fire->id);
-            trySummonHim(level, x, y, z);
-        }
-
+        if (level->getTile(x, y, z) != 0 || !level->isSolidBlockingTile(x, y - 1, z)) return false;
+        if (level->isClientSide) return true;
+        level->playSound(x + 0.5f, y + 0.5f, z + 0.5f, "fire.ignite", 1, 1);
+        level->setTile(x, y, z, Tile::fire->id);
+        trySummonHim(level, x, y, z);
         instance->hurt(1);
         return true;
     }
-    */
 };
 
 #endif /*NET_MINECRAFT_WORLD_ITEM__FlintAndSteelItem_H__*/

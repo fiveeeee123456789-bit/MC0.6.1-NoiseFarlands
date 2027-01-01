@@ -64,6 +64,10 @@ public:
     static Item* items[MAX_ITEMS];
     static Item* eyeOfEnder;
     static Item* himEgg;
+    static Item* enderPearl;
+    static Item* redstoneDust;
+    static Item* blazeRod;
+    static Item* blazePowder;
 
     static Item* shovel_iron;
     static Item* pickAxe_iron;

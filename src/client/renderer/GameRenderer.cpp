@@ -1,4 +1,5 @@
 #include "GameRenderer.h"
+#include "EndPortalRenderer.h"
 #include "client/Options.h"
 #include "gles.h"
 
@@ -320,6 +321,7 @@ levelRenderer->renderSky(a);   // 这一行搞定全部
         glShadeModel2(GL_FLAT);
 		TIMER_POP_PUSH("entities");
 		//mc->levelRenderer->renderEntities(cameraEntity->getPos(a), &allowAll, a);
+        renderEndPortals(mc->level, cameraEntity, a);
 		mc->levelRenderer->renderEntities(cameraEntity->getPos(a), &frustum, a);
 //        setupFog(0);
 		TIMER_POP_PUSH("particles");
@@ -547,9 +549,19 @@ void GameRenderer::setupFog(int i) {
             glFogf(GL_FOG_START, 0.0f);
             glFogf(GL_FOG_END, renderDistance * 1.2f);
         } else {
-            // 地形/实体/云：雾推到可视距离之外
-            glFogf(GL_FOG_START, renderDistance * 100.0f);
-            glFogf(GL_FOG_END, renderDistance * 101.0f);
+            const bool fog = mc->options.getBooleanValue(OPTIONS_FOG);
+            if (fog && player->isUnderLiquid(Material::water)) {
+                glFogx(GL_FOG_MODE, GL_EXP);
+                glFogf(GL_FOG_DENSITY, 0.08f);
+            } else if (fog) {
+                // 原版远景雾
+                glFogf(GL_FOG_START, renderDistance * 0.6f);
+                glFogf(GL_FOG_END, renderDistance);
+            } else {
+                // 关闭：雾推到可视距离之外
+                glFogf(GL_FOG_START, renderDistance * 100.0f);
+                glFogf(GL_FOG_END, renderDistance * 101.0f);
+            }
         }
     }
 

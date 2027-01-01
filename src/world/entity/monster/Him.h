@@ -12,6 +12,7 @@
 #include "../ai/goal/MeleeAttackGoal.h"
 #include "../ai/goal/target/HurtByTargetGoal.h"
 #include "../player/Player.h"
+#include "../../item/Item.h"
 #include "../../level/Level.h"
 #include "../../../util/Mth.h"
 
@@ -43,6 +44,8 @@ public:
         delete jumpControl;
     }
     int getMaxHealth() { return 40; }
+    // 掉落末影珍珠
+    int getDeathLoot() { return Item::enderPearl->id; }
     int getEntityTypeId() const { return MobTypes::Him; }
     bool removeWhenFarAway() { return false; }
 

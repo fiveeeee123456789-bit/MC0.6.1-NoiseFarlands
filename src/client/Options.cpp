@@ -64,6 +64,7 @@ OptionBool vsync("vsync", true);
 OptionBool fancyGraphics("fancyGraphics", true);
 OptionBool viewBobbing("viewBobbing", true);
 OptionBool ambientOcclusion("ao", true);
+OptionBool fogOption("fog", true);
 
 OptionBool useTouchscreen("useTouchscreen", true);
 
@@ -153,6 +154,7 @@ void Options::initTable() {
     m_options[OPTIONS_FANCY_GRAPHICS] = &fancyGraphics;
 	m_options[OPTIONS_VIEW_BOBBING] = &viewBobbing;
 	m_options[OPTIONS_AMBIENT_OCCLUSION] = &ambientOcclusion;
+	m_options[OPTIONS_FOG] = &fogOption;
 
     m_options[OPTIONS_USE_TOUCHSCREEN] = &useTouchscreen;
 

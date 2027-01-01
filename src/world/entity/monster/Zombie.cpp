@@ -112,6 +112,7 @@ void Zombie::die( Entity* source ) {
 		if(random.nextInt(4) == 0) {
 			spawnAtLocation(Item::feather->id, random.nextInt(1) + 1);
 		}
+		if (random.nextInt(12) == 0) spawnAtLocation(Item::enderPearl->id, 1);
 	}	
 }
 

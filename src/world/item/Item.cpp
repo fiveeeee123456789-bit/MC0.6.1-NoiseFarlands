@@ -1,6 +1,7 @@
 #include "ItemInclude.h"
 #include "EnderEyeItem.h"
 #include "HimEggItem.h"
+#include "EnderPearlItem.h"
 #include "ItemCategory.h"
 #include "../level/tile/Tile.h"
 #include "ItemInstance.h"
@@ -12,6 +13,10 @@ Random Item::random;
 Item* Item::items[MAX_ITEMS] = {NULL};
 Item* Item::eyeOfEnder = NULL;
 Item* Item::himEgg = NULL;
+Item* Item::enderPearl = NULL;
+Item* Item::redstoneDust = NULL;
+Item* Item::blazeRod = NULL;
+Item* Item::blazePowder = NULL;
 
 Item::Tier const Item::Tier::WOOD(0, 59, 2, 0);
 Item::Tier const Item::Tier::STONE(1, 131, 4, 1);
@@ -290,6 +295,11 @@ void Item::initItems() {
 	Item::eyeOfEnder = (new EnderEyeItem(125))->setIcon(11, 9)->setCategory(ItemCategory::Tools)->setDescriptionId("eyeOfEnder");
 
 	Item::himEgg = (new HimEggItem(127))->setIcon(9, 9)->setCategory(ItemCategory::Tools)->setDescriptionId("himEgg");
+
+	Item::redstoneDust = (new Item(75))->setIcon(8, 3)->setCategory(ItemCategory::Mechanisms)->setDescriptionId("redstone");
+	Item::enderPearl = (new EnderPearlItem(112))->setIcon(11, 6)->setCategory(ItemCategory::Tools)->setDescriptionId("enderPearl");
+	Item::blazeRod = (new Item(113))->setIcon(12, 6)->setCategory(ItemCategory::Tools)->setDescriptionId("blazeRod");
+	Item::blazePowder = (new Item(121))->setIcon(13, 9)->setCategory(ItemCategory::Tools)->setDescriptionId("blazePowder");
 
 	Item::netherbrick = (new Item(149))->setIcon(5, 9)->setDescriptionId("netherbrickItem")->setCategory(ItemCategory::Structures);
 	Item::netherQuartz = (new Item(150))->setIcon(5, 10)->setDescriptionId("netherquartz")->setCategory(ItemCategory::Mechanisms);

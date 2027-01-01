@@ -122,7 +122,7 @@ bool PigZombie::interact( Player* player ) {
 }
 
 int PigZombie::getDeathLoot() {
-	return 0;
+	return Item::blazeRod->id;   // 本版本没有烈焰人
 }
 
 ItemInstance* PigZombie::getCarriedItem() {

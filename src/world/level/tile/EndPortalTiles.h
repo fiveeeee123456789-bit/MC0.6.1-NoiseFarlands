@@ -51,6 +51,7 @@ public:
     void updateShape(LevelSource*, int64_t, int64_t, int64_t) { setPortalShape(); }
     void updateDefaultShape() { setPortalShape(); }
 
+    int getRenderShape() { return Tile::SHAPE_INVISIBLE; }   // 表面由 EndPortalRenderer 逐帧绘制
     bool isSolidRender() { return false; }
     bool isCubeShaped() { return false; }
     bool mayPick() { return false; }

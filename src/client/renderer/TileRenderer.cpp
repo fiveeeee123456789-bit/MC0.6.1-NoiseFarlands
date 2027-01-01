@@ -164,6 +164,29 @@ bool TileRenderer::tesselateInWorld( Tile* tt, int64_t x, int64_t y, int64_t z )
 			frame->setFrameShape();
 		}
 		return changed;
+	} else if (shape == Tile::SHAPE_FIRE) {
+		// 四片向内倾斜的火焰，两面都画
+		Tesselator& t = Tesselator::instance;
+		float ox, oy, oz;
+		getRenderCoords(x, y, z, ox, oy, oz);
+		t.color(1.0f, 1.0f, 1.0f);
+		for (int side = 0; side < 4; ++side) {
+			const int tex = (side & 1) ? 15 + 2 * 16 : 15 + 1 * 16;
+			const float u0 = (tex % 16) * 16 / 256.0f, u1 = u0 + 15.99f / 256.0f;
+			const float v0 = (tex / 16) * 16 / 256.0f, v1 = v0 + 15.99f / 256.0f;
+			const float lean = 0.3f, h = 1.35f;
+			float ax, az, bx, bz, ix = 0, iz = 0;
+			if (side == 0)      { ax = 0; az = 0; bx = 1; bz = 0; iz = lean; }
+			else if (side == 1) { ax = 1; az = 0; bx = 1; bz = 1; ix = -lean; }
+			else if (side == 2) { ax = 1; az = 1; bx = 0; bz = 1; iz = -lean; }
+			else                { ax = 0; az = 1; bx = 0; bz = 0; ix = lean; }
+			const float p[4][5] = {
+				{ ox + ax + ix, oy + h, oz + az + iz, u0, v0 }, { ox + ax, oy, oz + az, u0, v1 },
+				{ ox + bx, oy, oz + bz, u1, v1 }, { ox + bx + ix, oy + h, oz + bz + iz, u1, v0 } };
+			for (int k = 0; k < 4; ++k) t.vertexUV(p[k][0], p[k][1], p[k][2], p[k][3], p[k][4]);
+			for (int k = 3; k >= 0; --k) t.vertexUV(p[k][0], p[k][1], p[k][2], p[k][3], p[k][4]);
+		}
+		return true;
 	} else if (shape == Tile::SHAPE_WATER) {
 		return tesselateWaterInWorld(tt, x, y, z);
     } else if (shape == Tile::SHAPE_CACTUS) {

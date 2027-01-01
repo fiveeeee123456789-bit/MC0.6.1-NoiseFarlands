@@ -225,6 +225,10 @@ void Inventory::setupDefault() {
 		addItem(new ItemInstance(Tile::redstoneTorch));
 		addItem(new ItemInstance(Tile::netherrack));
 		addItem(new ItemInstance(Item::himEgg));
+		addItem(new ItemInstance(Item::enderPearl));
+		addItem(new ItemInstance(Item::redstoneDust));
+		addItem(new ItemInstance(Item::blazeRod));
+		addItem(new ItemInstance(Item::blazePowder));
 
 		
 		

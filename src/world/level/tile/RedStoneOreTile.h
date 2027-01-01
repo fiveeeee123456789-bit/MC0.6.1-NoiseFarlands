@@ -10,6 +10,8 @@
 
 class Player;
 
+#include "../../item/Item.h"
+
 class RedStoneOreTile: public Tile
 {
     bool lit;
@@ -57,8 +59,7 @@ public:
     }
 
     int getResource(int data, Random* random) {
-        //return Item.redStone.id;
-		return 0;
+        return Item::redstoneDust->id;
     }
 
     int getResourceCount(Random* random) {
