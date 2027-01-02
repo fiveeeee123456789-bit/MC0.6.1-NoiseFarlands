@@ -126,7 +126,12 @@ public:
     // Him：落雷效果与出没计时（不存盘）
     int boltTicks = 0;
     double boltX = 0, boltY = 0, boltZ = 0;
+    int stormTicks = 0, scareTicks = 0;
     int himSeen = 0, himAge = 0, himSightDelay = 600, himBuildDelay = 1200;
+
+    // 把存档记录的生成参数套到全局选项上；析构时还原
+    void applyGeneratorSettings();
+    std::string _previousGeneratorSettings;
 
     bool portalTouched = false;          // 本刻有玩家处在末地传送门里
     bool isEndTerrain();                 // 末地维度或“末地”世界类型

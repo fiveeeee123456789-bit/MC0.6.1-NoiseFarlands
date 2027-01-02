@@ -68,6 +68,7 @@ LOCAL_SRC_FILES := ../../../src/main.cpp \
 ../../../src/client/gui/screens/OptionsScreen.cpp \
                    ../../../src/client/gui/screens/CreditsScreen.cpp \
                    ../../../src/client/gui/screens/PauseScreen.cpp \
+../../../src/client/gui/screens/HimDebugScreen.cpp \
 ../../../src/client/gui/screens/ProgressScreen.cpp \
 ../../../src/client/gui/screens/RenameMPLevelScreen.cpp \
 ../../../src/client/gui/screens/SelectWorldScreen.cpp \

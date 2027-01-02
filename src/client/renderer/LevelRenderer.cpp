@@ -1,4 +1,5 @@
 #include "LevelRenderer.h"
+#include "EndPortalRenderer.h"
 
 #include "DirtyChunkSorter.h"
 #include "DistanceChunkSorter.h"
@@ -1092,8 +1093,8 @@ std::string LevelRenderer::gatherStats1() {
 
 // ==================== 完整 renderSky ====================
 void LevelRenderer::renderSky(float a){
-    // 末地没有天穹、日月星辰：背景就是清屏用的暗紫色
-    if (mc->level->isEndTerrain()) return;
+    // 末地没有日月星辰，只有原版的暗色噪点天空
+    if (mc->level->isEndTerrain()) { renderEndSky(textures); return; }
     if (mc->level->dimension->foggy) {
         // 末地：黑色天空 + 无天体
         bool isEnd = mc->level->isEndTerrain();

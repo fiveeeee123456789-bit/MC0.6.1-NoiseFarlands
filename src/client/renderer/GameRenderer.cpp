@@ -321,8 +321,10 @@ levelRenderer->renderSky(a);   // 这一行搞定全部
         glShadeModel2(GL_FLAT);
 		TIMER_POP_PUSH("entities");
 		//mc->levelRenderer->renderEntities(cameraEntity->getPos(a), &allowAll, a);
-        renderEndPortals(mc->level, cameraEntity, a);
+        renderEndPortals(mc->level, mc->textures, cameraEntity, a);
         renderHimLightning(mc->level, cameraEntity, a);
+        renderRain(mc->level, mc->textures, cameraEntity, a);
+        mc->textures->loadAndBindTexture("terrain.png");
 		mc->levelRenderer->renderEntities(cameraEntity->getPos(a), &frustum, a);
 //        setupFog(0);
 		TIMER_POP_PUSH("particles");

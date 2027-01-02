@@ -68,7 +68,10 @@ LevelData::LevelData( const LevelData& rhs )
 {
 	//LOGI("c-ctor: %p (%p)\n", this, &rhs);
 	setPlayerTag(rhs.loadedPlayerTag);
-	//PlayerData playerData;
+	himState = rhs.himState; himX = rhs.himX; himZ = rhs.himZ;
+	generatorSettings = rhs.generatorSettings;
+	sizeOnDisk = rhs.sizeOnDisk;
+	m_useEndGenerator = rhs.m_useEndGenerator;
 }
 
 LevelData& LevelData::operator=( const LevelData& rhs )
@@ -91,6 +94,10 @@ LevelData& LevelData::operator=( const LevelData& rhs )
 		generatorVersion	= rhs.generatorVersion;
 		storageVersion		= rhs.storageVersion;
 		setPlayerTag(rhs.loadedPlayerTag);
+		himState = rhs.himState; himX = rhs.himX; himZ = rhs.himZ;
+		generatorSettings = rhs.generatorSettings;
+		sizeOnDisk = rhs.sizeOnDisk;
+		m_useEndGenerator = rhs.m_useEndGenerator;
 	}
 
 	return *this;
@@ -165,6 +172,7 @@ void LevelData::setTagData( CompoundTag* tag, CompoundTag* playerTag )
 	tag->putInt("HimState", himState);
 	tag->putInt("HimX", himX);
 	tag->putInt("HimZ", himZ);
+	tag->putString("GeneratorSettings", generatorSettings);
 	tag->putInt("GameType", gameType);
 	tag->putBoolean("AllowCommands", allowCheats);
 	tag->putInt("SpawnX", xSpawn);
@@ -189,6 +197,7 @@ void LevelData::getTagData( const CompoundTag* tag )
 	himState = tag->getInt("HimState");
 	himX = tag->getInt("HimX");
 	himZ = tag->getInt("HimZ");
+	generatorSettings = tag->contains("GeneratorSettings") ? tag->getString("GeneratorSettings") : "";
 	gameType = tag->getInt("GameType");
 	allowCheats = tag->getBoolean("AllowCommands");
 	xSpawn = tag->getInt("SpawnX");

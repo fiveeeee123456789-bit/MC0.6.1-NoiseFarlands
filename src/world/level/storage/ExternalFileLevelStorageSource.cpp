@@ -185,6 +185,22 @@ bool ExternalFileLevelStorageSource::isNewLevelIdAcceptable( const std::string& 
 	return true;
 }
 
+std::string ExternalFileLevelStorageSource::makeLevelId(const std::string& name) {
+    std::string id;
+    for (size_t i = 0; i < name.size(); ++i) {
+        const char c = name[i];
+        bool bad = (unsigned char)c < 32;
+        for (size_t k = 0; k < sizeof(ILLEGAL_FILE_CHARACTERS) / sizeof(char); ++k)
+            bad |= c == ILLEGAL_FILE_CHARACTERS[k];
+        if (!bad) id += c;
+    }
+    while (!id.empty() && (id[0] == '.' || id[0] == ' ')) id.erase(0, 1);
+    if (id.empty()) id = "world";
+    // 目录存在就算占用（哪怕里面没有 level.dat），避免新世界读到旧区块
+    while (exists(getFullPath(id).c_str())) id += "-";
+    return id;
+}
+
 std::string ExternalFileLevelStorageSource::getFullPath(const std::string& levelId) {
     return ((TempLevelId == levelId)? tmpBasePath : basePath) + "/" + levelId;
 }

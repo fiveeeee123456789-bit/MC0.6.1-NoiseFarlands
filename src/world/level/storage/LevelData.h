@@ -84,6 +84,8 @@ public:
 public:
 	int himState = 0;          // 见 HimHaunting::State
 	int himX = 0, himZ = 0;    // 祭坛位置
+	// 本世界的生成参数（缩放、偏移、远境模式）；空串表示旧存档未记录
+	std::string generatorSettings;
 private:
 	long seed;
     bool m_useEndGenerator = false;  // 🔧 新增

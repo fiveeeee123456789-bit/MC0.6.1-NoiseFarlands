@@ -57,7 +57,33 @@ Level::Level(LevelStorage* levelStorage, const std::string& levelName, const Lev
     _init(levelName, settings, generatorVersion, fixedDimension);
 }
 
+static const OptionId GEN_STRINGS[] = { OPTIONS_WORLD_SCALE_X, OPTIONS_WORLD_SCALE_Y, OPTIONS_WORLD_SCALE_Z,
+    OPTIONS_WORLD_OFFSET_X, OPTIONS_WORLD_OFFSET_Y, OPTIONS_WORLD_OFFSET_Z };
+static const OptionId GEN_BOOLS[] = { OPTIONS_SIXTYFOUR_FARLANDS, OPTIONS_DOUBLE_FARLANDS, OPTIONS_END_GENERATOR };
+
+// 一行一个值
+static std::string captureGeneratorSettings(Options& options) {
+    std::string out;
+    for (int i = 0; i < 6; ++i) out += options.getStringValue(GEN_STRINGS[i]) + "\n";
+    for (int i = 0; i < 3; ++i) out += options.getBooleanValue(GEN_BOOLS[i]) ? "1\n" : "0\n";
+    return out;
+}
+
+static void restoreGeneratorSettings(Options& options, const std::string& settings) {
+    size_t at = 0;
+    for (int i = 0; i < 9; ++i) {
+        const size_t end = settings.find('\n', at);
+        if (end == std::string::npos) return;
+        const std::string value = settings.substr(at, end - at);
+        if (i < 6) options.set(GEN_STRINGS[i], value);
+        else options.set(GEN_BOOLS[i - 6], value == "1");
+        at = end + 1;
+    }
+}
+
 Level::~Level() {
+	if (Minecraft::instance && !_previousGeneratorSettings.empty())
+		restoreGeneratorSettings(Minecraft::instance->options, _previousGeneratorSettings);
 	LOGI("Erasing chunk source\n");
 	delete _chunkSource;
 	LOGI("Erasing dimension\n");
@@ -95,6 +121,8 @@ void Level::_init(const std::string& levelName, const LevelSettings& settings, i
 		levelData = *preparedData;
         levelData.setLevelName(levelName);
     }
+
+	applyGeneratorSettings();
 
 	if (fixedDimension != NULL) {
 		dimension = fixedDimension;
@@ -135,6 +163,14 @@ ChunkSource* Level::createChunkSource(){
     
     return new ChunkCache(this, chunkStorage, dimension->createRandomLevelSource());
 }
+void Level::applyGeneratorSettings() {
+    if (!Minecraft::instance) return;
+    Options& options = Minecraft::instance->options;
+    _previousGeneratorSettings = captureGeneratorSettings(options);
+    if (levelData.generatorSettings.empty()) levelData.generatorSettings = _previousGeneratorSettings;
+    else restoreGeneratorSettings(options, levelData.generatorSettings);
+}
+
 bool Level::isEndTerrain() {
     return dimension->id == Dimension::THE_END || (_chunkSource && _chunkSource->isEndSource());
 }
@@ -1684,6 +1720,7 @@ bool Level::updateSkyBrightness() {
         return false; // 时间冻结时不更新天空亮度
     }
     int newDark = this->getSkyDarken(1);
+    if (stormTicks > 0 && newDark < 9) newDark = 9;   // 雷雨时天色阴沉
     if (newDark != skyDarken) {
         skyDarken = newDark;
         return true;
@@ -1900,6 +1937,7 @@ void Level::dispatchEntityData( Entity* e )
 void Level::saveGame()
 {
 	if (levelStorage) {
+		if (!isClientSide && _chunkSource) _chunkSource->saveAll(true);
 		levelStorage->saveGame(this);
 		saveLevelData();
 	}

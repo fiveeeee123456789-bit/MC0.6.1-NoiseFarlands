@@ -28,6 +28,16 @@ public:
 	// 切换创造/生存。生存背包原样收起来，切回时恢复。
 	void setCreative(bool creative);
 	bool isCreative() const { return _isCreative; }
+	// ---- 原版操作逻辑 ----
+	// 打开物品栏时调用：保证快捷栏是 count 个固定格子
+	void prepareHotbar(int count);
+	int hotbarSlot(int i) const;                 // 快捷栏第 i 格对应的实际格号
+	bool isHotbarSlot(int slot) const;
+	// 点击一个格子。cursor 是手上拿着的物品；secondary = 右键 / 长按
+	void clickSlot(int slot, ItemInstance*& cursor, bool secondary);
+	void quickMove(int slot);                    // 快捷栏 <-> 背包
+	static bool sameItem(const ItemInstance* a, const ItemInstance* b);
+
 	// 存档读写的永远是生存背包，创造模式的清单不落盘
 	ListTag* save(ListTag* listTag);
 	void load(ListTag* inventoryList);
@@ -57,6 +67,8 @@ private:
 	void			swapSurvival();     // 当前内容 <-> 收起来的生存背包
 	ItemList		_stashItems;
 	std::vector<int>	_stashLinks;
+	int					_creativeHotbar = -1;   // 创造模式快捷栏的起始格号
+	int					_hotbarCount = 0;
 public:
 	//ItemList armor;
 

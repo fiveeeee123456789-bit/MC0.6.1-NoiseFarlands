@@ -575,3 +575,4 @@ item.redstone.name=红石粉
 item.blazeRod.name=烈焰棒
 item.blazePowder.name=烈焰粉
 item.appleGold.name=金苹果
+options.debugmode=调试模式

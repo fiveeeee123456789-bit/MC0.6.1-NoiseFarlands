@@ -1023,3 +1023,4 @@ item.redstone.name=Redstone Dust
 item.blazeRod.name=Blaze Rod
 item.blazePowder.name=Blaze Powder
 item.appleGold.name=Golden Apple
+options.debugmode=Debug Mode

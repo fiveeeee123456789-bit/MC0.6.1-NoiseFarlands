@@ -160,40 +160,33 @@ LevelData* ExternalFileLevelStorage::prepareLevel(Level* _level)
     return loadedLevelData;
 }
 
-bool ExternalFileLevelStorage::readLevelData(const std::string& directory, LevelData& levelData)
+// 只有完整解析成功才返回 true
+static bool readLevelFile(const std::string& path, LevelData& levelData)
 {
-    std::string datFilename = directory + "/" + fnLevelDat;
-    FILE* file = fopen(datFilename.c_str(), "rb");
-    if (!file) {
-        datFilename = directory + "/" + fnLevelDatOld;
-        file = fopen(datFilename.c_str(), "rb");
-    }
-    if (!file)
-        return false;
+    FILE* file = fopen(path.c_str(), "rb");
+    if (!file) return false;
 
-    int version = 0;
-    int size = 0;
+    bool ok = false;
+    int version = 0, size = 0;
     unsigned char* data = NULL;
-
     do {
         if (fread(&version, sizeof(version), 1, file) != 1) break;
         if (fread(&size, sizeof(size), 1, file) != 1) break;
-
-        int left = getRemainingFileSize(file);
+        const int left = getRemainingFileSize(file);
         if (size > left || size <= 0) break;
-
         data = new unsigned char[size];
-        if (fread(data, 1, size, file) != size) break;
+        if (fread(data, 1, size, file) != (size_t)size) break;
 
+        RakNet::BitStream bitStream(data, size, false);
         if (version == 1) {
-            RakNet::BitStream bitStream(data, size, false);
             levelData.v1_read(bitStream, version);
+            ok = true;
         } else if (version >= 2) {
-            RakNet::BitStream bitStream(data, size, false);
             RakDataInput stream(bitStream);
             CompoundTag* tag = NbtIo::read(&stream);
             if (tag) {
-                levelData.getTagData(tag);
+                ok = tag->contains("RandomSeed");
+                if (ok) levelData.getTagData(tag);
                 tag->deleteChildren();
                 delete tag;
             }
@@ -202,7 +195,15 @@ bool ExternalFileLevelStorage::readLevelData(const std::string& directory, Level
 
     fclose(file);
     delete [] data;
-    return true;
+    return ok;
+}
+
+bool ExternalFileLevelStorage::readLevelData(const std::string& directory, LevelData& levelData)
+{
+    const std::string base = directory + "/";
+    return readLevelFile(base + fnLevelDat, levelData)
+        || readLevelFile(base + fnLevelDatNew, levelData)
+        || readLevelFile(base + fnLevelDatOld, levelData);
 }
 
 bool ExternalFileLevelStorage::writeLevelData(const std::string& datFileName, LevelData& levelData, const std::vector<Player*>* players)
@@ -224,12 +225,13 @@ bool ExternalFileLevelStorage::writeLevelData(const std::string& datFileName, Le
     }
 
     int version = levelData.getStorageVersion();
-    fwrite(&version, sizeof(version), 1, file);
-    int size = data.GetNumberOfBytesUsed();
-    fwrite(&size, sizeof(size), 1, file);
-    fwrite(data.GetData(), 1, size, file);
-    fclose(file);
-    return true;
+    const int size = data.GetNumberOfBytesUsed();
+    bool ok = fwrite(&version, sizeof(version), 1, file) == 1
+           && fwrite(&size, sizeof(size), 1, file) == 1
+           && fwrite(data.GetData(), 1, size, file) == (size_t)size
+           && fflush(file) == 0;
+    ok = (fclose(file) == 0) && ok;
+    return ok;
 }
 
 bool ExternalFileLevelStorage::readPlayerData(const std::string& filename, LevelData& dest)
@@ -239,56 +241,20 @@ bool ExternalFileLevelStorage::readPlayerData(const std::string& filename, Level
 
 void ExternalFileLevelStorage::tick() {
     tickCount++;
-    
-    // 每 1000 tick（约 50 秒）执行一次区块保存检查
-    if ((tickCount % 1000) == 0 && level) {
-        LOGI("Saving level...\n");
-        
-        // 从 ChunkCache 获取当前已加载的区块列表
+
+    if (level && (tickCount % 20) == 0) {
         ChunkCache* cache = dynamic_cast<ChunkCache*>(level->getChunkSource());
         if (cache) {
             std::vector<LevelChunk*> loaded;
             cache->getLoadedChunks(loaded);
-            
-            int added = 0;
-            for (LevelChunk* chunk : loaded) {
-                if (!chunk) continue;
-                if (chunk->unsaved) {
-                    // 构造唯一标识（使用区块坐标）
-                    int64_t pos = (chunk->x << 16) ^ chunk->z;
-                    
-                    // 检查是否已在待保存列表中
-                    UnsavedChunkList::iterator prev = unsavedChunkList.begin();
-                    bool found = false;
-                    for ( ; prev != unsavedChunkList.end(); ++prev) {
-                        if ((*prev).pos == pos) {
-                            (*prev).addedToList = RakNet::GetTimeMS();
-                            found = true;
-                            break;
-                        }
-                    }
-                    
-                    if (!found) {
-                        UnsavedLevelChunk unsaved;
-                        unsaved.pos = (int)pos;
-                        unsaved.addedToList = RakNet::GetTimeMS();
-                        unsaved.chunk = chunk;
-                        unsavedChunkList.push_back(unsaved);
-                        added++;
-                    }
-                    // 注意：这里不将 unsaved 置 false，因为我们只是在排队
-                }
-            }
-            LOGI("Added %d chunks to save queue. Total pending: %d\n", added, (int)unsavedChunkList.size());
+            int saved = 0;
+            for (size_t i = 0; i < loaded.size() && saved < 6; ++i)
+                if (loaded[i]->unsaved) { save(level, loaded[i]); ++saved; }
         }
-        
-        // 每次 tick 保存最多 4 个最旧的待保存区块
-        int saved = savePendingUnsavedChunks(4);
-        LOGI("Saved %d chunks.\n", saved);
     }
-    
-    // 每 60 秒保存一次实体数据
-    if (tickCount - lastSavedEntitiesTick > (60 * SharedConstants::TicksPerSecond)) {
+
+    // 每 30 秒保存一次实体数据
+    if (level && tickCount - lastSavedEntitiesTick > (30 * SharedConstants::TicksPerSecond)) {
         saveEntities(level, NULL);
         lastSavedEntitiesTick = tickCount;
     }
@@ -313,7 +279,8 @@ void ExternalFileLevelStorage::save(Level* level, LevelChunk* levelChunk) {
     chunkData.Write((const char*)levelChunk->blockLight.data, CHUNK_BLOCK_COUNT / 2);
     chunkData.Write((const char*)levelChunk->updateMap, CHUNK_COLUMNS);
 
-    rf->writeChunk(localX, localZ, chunkData);
+    if (rf->writeChunk(localX, localZ, chunkData))
+        levelChunk->unsaved = false;   // 写失败时保留标记，下次重试
 }
 
 LevelChunk* ExternalFileLevelStorage::load(Level* level, int64_t x, int64_t z) {
@@ -400,14 +367,18 @@ void ExternalFileLevelStorage::saveEntities( Level* level, LevelChunk* levelChun
     NbtIo::write(&base, &dos);
     int numBytes = stream.GetNumberOfBytesUsed();
 
-    FILE* fp = fopen((levelPath + "/entities.dat").c_str(), "wb");
+    // 先写临时文件再改名，中途被杀不会弄丢原来的实体数据
+    const std::string path = levelPath + "/entities.dat", tmp = path + "_new";
+    FILE* fp = fopen(tmp.c_str(), "wb");
     if (fp) {
         int version = 1;
-        fwrite("ENT\0", 1, 4, fp);
-        fwrite(&version, sizeof(int), 1, fp);
-        fwrite(&numBytes, sizeof(int), 1, fp);
-        fwrite(stream.GetData(), 1, numBytes, fp);
-        fclose(fp);
+        bool ok = fwrite("ENT\0", 1, 4, fp) == 4
+               && fwrite(&version, sizeof(int), 1, fp) == 1
+               && fwrite(&numBytes, sizeof(int), 1, fp) == 1
+               && fwrite(stream.GetData(), 1, numBytes, fp) == (size_t)numBytes;
+        ok = (fclose(fp) == 0) && ok;
+        if (ok) rename(tmp.c_str(), path.c_str());
+        else remove(tmp.c_str());
     }
 
     base.deleteChildren();
@@ -435,7 +406,7 @@ void ExternalFileLevelStorage::loadEntities(Level* level, LevelChunk* chunk) {
             RakDataInput dis(stream);
             CompoundTag* tag = NbtIo::read(&dis);
 
-            if (tag->contains("Entities", Tag::TAG_List)) {
+            if (tag && tag->contains("Entities", Tag::TAG_List)) {
                 ListTag* entityTags = tag->getList("Entities");
                 for (int i = 0; i < entityTags->size(); ++i) {
                     Tag* _et = entityTags->get(i);
@@ -446,7 +417,7 @@ void ExternalFileLevelStorage::loadEntities(Level* level, LevelChunk* chunk) {
                     }
                 }
             }
-            if (tag->contains("TileEntities", Tag::TAG_List)) {
+            if (tag && tag->contains("TileEntities", Tag::TAG_List)) {
                 ListTag* tileEntityTags = tag->getList("TileEntities");
                 for (int i = 0; i < tileEntityTags->size(); ++i) {
                     Tag* _et = tileEntityTags->get(i);
@@ -463,8 +434,10 @@ void ExternalFileLevelStorage::loadEntities(Level* level, LevelChunk* chunk) {
                 }
             }
 
-            tag->deleteChildren();
-            delete tag;
+            if (tag) {
+                tag->deleteChildren();
+                delete tag;
+            }
             delete[] buf;
         }
         fclose(fp);

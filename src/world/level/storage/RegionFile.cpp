@@ -14,50 +14,23 @@ RegionFile::~RegionFile() {
 
 bool RegionFile::open() {
     close();
+    m_freeSectors.clear();
+    memset(m_chunks, 0, sizeof(m_chunks));
     m_file = fopen(m_filePath.c_str(), "r+b");
-    if (!m_file) {
-        // 文件不存在，创建新文件
-        m_file = fopen(m_filePath.c_str(), "w+b");
-        if (!m_file) {
-            LOGE("Failed to create region file: %s", m_filePath.c_str());
-            return false;
-        }
-        // 初始化偏移表（全0）
-        memset(m_chunks, 0, sizeof(m_chunks));
-        saveOffsetTable();
-        // 扇区 0 和 1 被偏移表占用（32×32×4 = 4096 字节，正好 1 扇区，但为对齐保留 2 扇区）
-        m_freeSectors[0] = false;
-        m_freeSectors[1] = false;
-        return true;
-    }
+    if (m_file && loadOffsetTable()) return true;
 
-    // 读取已有文件
-    if (!loadOffsetTable()) {
-        LOGE("Failed to read offset table from %s", m_filePath.c_str());
+    // 不存在，或连偏移表都没写完（创建时被杀）：重新初始化
+    if (m_file) fclose(m_file);
+    m_file = fopen(m_filePath.c_str(), "w+b");
+    if (!m_file) {
+        LOGE("Failed to create region file: %s", m_filePath.c_str());
         return false;
     }
-
-    // 扫描所有已用扇区，构建空闲扇区表
-    fseek(m_file, 0, SEEK_END);
-    long fileSize = ftell(m_file);
-    uint32_t totalSectors = (fileSize + SECTOR_SIZE - 1) / SECTOR_SIZE;
-    for (uint32_t i = 0; i < totalSectors; i++) {
-        m_freeSectors[i] = true;
-    }
-    // 偏移表占用的扇区
+    memset(m_chunks, 0, sizeof(m_chunks));
     m_freeSectors[0] = false;
     m_freeSectors[1] = false;
-    // 遍历所有区块，标记已用扇区
-    for (int x = 0; x < CHUNKS_PER_REGION; x++) {
-        for (int z = 0; z < CHUNKS_PER_REGION; z++) {
-            ChunkInfo& info = m_chunks[x][z];
-            if (info.sectorStart == 0) continue;
-            uint32_t sectorCount = (info.sizeBytes + sizeof(uint32_t) + SECTOR_SIZE - 1) / SECTOR_SIZE;
-            for (uint32_t i = 0; i < sectorCount; i++) {
-                m_freeSectors[info.sectorStart + i] = false;
-            }
-        }
-    }
+    if (!saveOffsetTable()) return false;
+    fflush(m_file);
     return true;
 }
 
@@ -69,35 +42,48 @@ void RegionFile::close() {
 }
 
 bool RegionFile::loadOffsetTable() {
+    const int N = CHUNKS_PER_REGION * CHUNKS_PER_REGION;
+    uint32_t table[N];
     fseek(m_file, 0, SEEK_SET);
-    uint32_t table[CHUNKS_PER_REGION * CHUNKS_PER_REGION];
-    if (fread(table, sizeof(uint32_t), CHUNKS_PER_REGION * CHUNKS_PER_REGION, m_file) != CHUNKS_PER_REGION * CHUNKS_PER_REGION) {
-        return false;
-    }
+    if (fread(table, sizeof(uint32_t), N, m_file) != (size_t)N) return false;
+
+    m_freeSectors[0] = false;
+    m_freeSectors[1] = false;
     for (int x = 0; x < CHUNKS_PER_REGION; x++) {
         for (int z = 0; z < CHUNKS_PER_REGION; z++) {
-            uint32_t entry = table[x + z * CHUNKS_PER_REGION];
-            m_chunks[x][z].sectorStart = entry >> 8;
-            m_chunks[x][z].sizeBytes = 0; // 大小在读取数据时更新
+            const uint32_t start = table[x + z * CHUNKS_PER_REGION] >> 8;
+            if (start < 2) continue;
+            // 表里的扇区数在旧版本中写错过，一律以区块头记录的长度为准
+            uint32_t total = 0;
+            fseek(m_file, (long)start * SECTOR_SIZE, SEEK_SET);
+            if (fread(&total, sizeof(total), 1, m_file) != 1) continue;
+            if (total < sizeof(uint32_t) || total > (uint32_t)SECTOR_SIZE * 255) continue;
+            m_chunks[x][z].sectorStart = start;
+            m_chunks[x][z].sizeBytes = total - sizeof(uint32_t);
+            for (uint32_t i = 0; i < sectorsFor(m_chunks[x][z].sizeBytes); ++i)
+                m_freeSectors[start + i] = false;
         }
     }
+    // 其余已有扇区可以复用
+    fseek(m_file, 0, SEEK_END);
+    const uint32_t sectors = (uint32_t)((ftell(m_file) + SECTOR_SIZE - 1) / SECTOR_SIZE);
+    for (uint32_t i = 2; i < sectors; ++i)
+        if (m_freeSectors.find(i) == m_freeSectors.end()) m_freeSectors[i] = true;
     return true;
 }
 
 bool RegionFile::saveOffsetTable() {
-    fseek(m_file, 0, SEEK_SET);
-    uint32_t table[CHUNKS_PER_REGION * CHUNKS_PER_REGION];
+    const int N = CHUNKS_PER_REGION * CHUNKS_PER_REGION;
+    uint32_t table[N];
     memset(table, 0, sizeof(table));
-    for (int x = 0; x < CHUNKS_PER_REGION; x++) {
+    for (int x = 0; x < CHUNKS_PER_REGION; x++)
         for (int z = 0; z < CHUNKS_PER_REGION; z++) {
-            ChunkInfo& info = m_chunks[x][z];
+            const ChunkInfo& info = m_chunks[x][z];
             if (info.sectorStart == 0) continue;
-            uint32_t sectorCount = (info.sizeBytes + sizeof(uint32_t) + SECTOR_SIZE - 1) / SECTOR_SIZE;
-            table[x + z * CHUNKS_PER_REGION] = (info.sectorStart << 8) | (sectorCount & 0xFF);
+            table[x + z * CHUNKS_PER_REGION] = (info.sectorStart << 8) | (sectorsFor(info.sizeBytes) & 0xFF);
         }
-    }
     fseek(m_file, 0, SEEK_SET);
-    return fwrite(table, sizeof(uint32_t), CHUNKS_PER_REGION * CHUNKS_PER_REGION, m_file) == CHUNKS_PER_REGION * CHUNKS_PER_REGION;
+    return fwrite(table, sizeof(uint32_t), N, m_file) == (size_t)N;
 }
 
 bool RegionFile::readChunk(int localX, int localZ, RakNet::BitStream** outData) {
@@ -139,12 +125,8 @@ bool RegionFile::writeChunk(int localX, int localZ, RakNet::BitStream& data) {
     uint32_t sectorsNeeded = (totalSize + SECTOR_SIZE - 1) / SECTOR_SIZE;
 
     ChunkInfo& info = m_chunks[localX][localZ];
-    // 如果已有空间，先释放
-    if (info.sectorStart != 0) {
-        uint32_t oldSectors = (info.sizeBytes + sizeof(uint32_t) + SECTOR_SIZE - 1) / SECTOR_SIZE;
-        freeSectors(info.sectorStart, oldSectors);
-    }
-
+    // 写时复制：新数据落盘并更新偏移表之后，才释放旧扇区
+    const ChunkInfo old = info;
     // 分配新扇区
     uint32_t newSector = allocateSectors(sectorsNeeded);
     if (newSector == 0) {
@@ -172,8 +154,9 @@ bool RegionFile::writeChunk(int localX, int localZ, RakNet::BitStream& data) {
     }
     fflush(m_file);
 
-    // 更新偏移表
-    return saveOffsetTable();
+    if (!saveOffsetTable() || fflush(m_file) != 0) return false;
+    if (old.sectorStart != 0) freeSectors(old.sectorStart, sectorsFor(old.sizeBytes));
+    return true;
 }
 
 uint32_t RegionFile::allocateSectors(uint32_t sectorsNeeded) {

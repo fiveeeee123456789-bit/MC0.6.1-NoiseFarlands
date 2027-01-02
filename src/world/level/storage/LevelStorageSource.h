@@ -47,6 +47,8 @@ public:
      * @return
      */
     virtual bool isNewLevelIdAcceptable(const std::string& levelId) = 0;
+    // 由显示名得到一个合法且未被占用的目录名
+    virtual std::string makeLevelId(const std::string& name) { return name; }
 
 	virtual void clearAll() = 0;
     virtual void deleteLevel(const std::string& levelId) = 0;

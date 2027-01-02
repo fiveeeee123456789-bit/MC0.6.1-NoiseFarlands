@@ -1,4 +1,5 @@
 #include "PauseScreen.h"
+#include "HimDebugScreen.h"
 #include "StartMenuScreen.h"
 #include "../components/ImageButton.h"
 #include "../../Minecraft.h"
@@ -39,6 +40,7 @@ PauseScreen::PauseScreen(bool wasBackPaused)
 }
 
 PauseScreen::~PauseScreen() {
+	delete bHimDebug;
 	delete bContinue;
 	delete bQuit;
 	delete bQuitAndSaveLocally;
@@ -94,6 +96,11 @@ void PauseScreen::init() {
     #endif
 //	buttons.push_back(bThirdPerson);
 
+	if (minecraft->options.getBooleanValue(OPTIONS_DEBUG_MODE)) {
+		bHimDebug = new Touch::TButton(9, "Him 调试");
+		buttons.push_back(bHimDebug);
+	}
+
 	for (unsigned int i = 0; i < buttons.size(); ++i) {
 		// if (buttons[i] == &bSound) continue;
 		if (buttons[i] == &bThirdPerson) continue;
@@ -105,6 +112,7 @@ void PauseScreen::init() {
 void PauseScreen::setupPositions() {
     saveStep = 0;
 	int yBase = 16;
+	if (bHimDebug) { bHimDebug->x = 4; bHimDebug->y = 4; bHimDebug->width = 70; bHimDebug->height = 22; }
 
 	bContinue->width = bOptions->width = bQuit->width = /*bThirdPerson->w =*/ 160;
 	bQuitAndSaveLocally->width = bServerVisibility->width = 160;
@@ -157,6 +165,7 @@ void PauseScreen::render(int xm, int ym, float a) {
 }
 
 void PauseScreen::buttonClicked(Button* button) {
+	if (bHimDebug && button == bHimDebug) { minecraft->setScreen(new HimDebugScreen()); return; }
 	if (button->id == bContinue->id) {
 		minecraft->setScreen(NULL);
 		//minecraft->grabMouse();

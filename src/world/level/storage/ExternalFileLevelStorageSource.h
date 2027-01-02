@@ -22,6 +22,7 @@ public:
     LevelData* getDataTagFor(const std::string& levelId);
 
     bool isNewLevelIdAcceptable(const std::string& levelId);
+    std::string makeLevelId(const std::string& name);
 
 	void clearAll() {}
     void deleteLevel(const std::string& levelId);

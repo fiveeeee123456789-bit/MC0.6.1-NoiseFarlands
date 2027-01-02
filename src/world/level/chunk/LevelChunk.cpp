@@ -268,6 +268,7 @@ int LevelChunk::getTile(int x, int y, int z) {
 
 void LevelChunk::setData(int x, int y, int z, int val) {
     data.set(x, y, z, val);
+    unsaved = true;
 }
 
 int LevelChunk::getBrightness(const LightLayer& layer, int x, int y, int z) {

@@ -7,6 +7,8 @@
 #include "../entity/MobFactory.h"
 #include "../entity/player/Player.h"
 #include <cmath>
+#include <cstdio>
+#include "dimension/Dimension.h"
 
 namespace {
 
@@ -132,18 +134,47 @@ bool leaveTorch(Level* level, Player* p) {
     return true;
 }
 
-void awaken(Level* level, Him* him) {
-    // 天黑
+void strike(Level* level, double x, double y, double z) {
+    level->boltTicks = 14;
+    level->boltX = x;
+    level->boltY = y;
+    level->boltZ = z;
+    level->playSound((float)x, (float)y, (float)z, "random.explode", 4.0f, 0.5f);
+}
+
+void startStorm(Level* level) {
+    level->stormTicks = 20 * 120;
+    level->updateSkyBrightness();
+}
+
+// 把 Him 放到玩家眼前
+void faceToFace(Level* level, Him* him, Player* p) {
+    const float yaw = p->yRot * Mth::DEGRAD;
+    him->moveTo(p->x - Mth::sin(yaw) * 1.1f, p->y - 1.62f, p->z + Mth::cos(yaw) * 1.1f, p->yRot + 180, 0);
+    him->yBodyRot = p->yRot + 180;
+}
+
+// 突脸：约 1.5 秒后消失
+bool jumpScare(Level* level, Player* p) {
+    Him* him = findHim(level);
+    if (!him) him = spawnAt(level, p->x, p->y - 1.62f, p->z);
+    if (!him) return false;
+    faceToFace(level, him, p);
+    level->scareTicks = 30;
+    return true;
+}
+
+// 召唤瞬间：天黑、下雨、落雷、突脸
+bool manifest(Level* level, double x, double y, double z) {
+    level->getLevelData()->himState = HimHaunting::HAUNTING;
     const long day = Level::TICKS_PER_DAY;
     const long now = level->getTime();
     level->setTime(now - now % day + day * 7 / 10);
-    // 落雷
-    level->boltTicks = 14;
-    level->boltX = him->x;
-    level->boltY = him->y;
-    level->boltZ = him->z;
-    level->playSound((float)him->x, (float)him->y, (float)him->z, "random.explode", 4.0f, 0.5f);
-    level->getLevelData()->himState = HimHaunting::HAUNTING;
+    startStorm(level);
+    strike(level, x, y, z);
+    level->himSightDelay = 20 * 60;
+    level->himBuildDelay = 20 * 90;
+    return level->players.empty() || jumpScare(level, level->players[0]);
 }
 
 } // namespace
@@ -152,35 +183,39 @@ namespace HimHaunting {
 
 bool summonFromAltar(Level* level, int x, int y, int z) {
     if (level->isClientSide || level->getLevelData()->himState != NONE) return false;
-    if (!spawnAt(level, x + 0.5, y, z + 0.5)) return false;
-    level->getLevelData()->himState = AWAKENING;
     level->getLevelData()->himX = x;
     level->getLevelData()->himZ = z;
-    return true;
+    return manifest(level, x + 0.5, y, z + 0.5);
 }
 
 void summonFromEgg(Level* level, double x, double y, double z) {
     if (level->isClientSide || findHim(level)) return;
-    if (spawnAt(level, x, y, z)) level->getLevelData()->himState = HAUNTING;
+    manifest(level, x, y, z);
 }
 
 void tick(Level* level) {
     if (level->boltTicks > 0) --level->boltTicks;
-    LevelData* data = level->getLevelData();
-    if (data->himState == NONE || level->players.empty()) return;
+    if (level->stormTicks > 0) {
+        --level->stormTicks;
+        // 雷雨中偶尔在远处落雷
+        if (!level->players.empty() && level->boltTicks == 0 && level->random.nextInt(160) == 0) {
+            Player* p = level->players[0];
+            strike(level, p->x + level->random.nextInt(48) - 24, p->y - 2, p->z + level->random.nextInt(48) - 24);
+        }
+        if (level->stormTicks == 0) level->updateSkyBrightness();
+    }
+    if (level->players.empty()) return;
     Player* p = level->players[0];
     Him* him = findHim(level);
 
-    if (data->himState == AWAKENING) {
-        if (!him) { data->himState = HAUNTING; return; }   // 走下祭坛前就不在了：直接进入出没阶段
-        // 朝玩家方向走下祭坛
-        const double ax = data->himX + 0.5, az = data->himZ + 0.5;
-        double dx = p->x - ax, dz = p->z - az;
-        const double len = std::sqrt(dx * dx + dz * dz);
-        if (len < 0.5) { dx = 1; dz = 0; } else { dx /= len; dz /= len; }
-        const double out = std::sqrt((him->x - ax) * (him->x - ax) + (him->z - az) * (him->z - az));
-        if (out < 2.2) him->setPos(him->x + dx * 0.04, him->y, him->z + dz * 0.04);
-        else awaken(level, him);
+    if (level->scareTicks > 0) {
+        if (him) faceToFace(level, him, p);
+        if (--level->scareTicks == 0 && him) vanish(level, him);
+        return;
+    }
+    LevelData* data = level->getLevelData();
+    if (data->himState == NONE) {
+        if (him && him->disturbed) vanish(level, him);
         return;
     }
 
@@ -192,8 +227,8 @@ void tick(Level* level) {
                            + Mth::cos(yaw) * Mth::cos(pitch) * dz) / (dist + 0.001);
         if (dot > 0.98) ++level->himSeen;
         ++level->himAge;
-        // 走近、被打、被盯住约两秒，或偷看够久了，就消失
-        if (dist < 16 || him->disturbed || level->himSeen > 40 || level->himAge > 20 * 45) vanish(level, him);
+        if (dist < 16) jumpScare(level, p);                 // 走得太近：突脸
+        else if (him->disturbed || level->himSeen > 40 || level->himAge > 20 * 45) vanish(level, him);
         return;
     }
     level->himSeen = level->himAge = 0;
@@ -210,6 +245,84 @@ void tick(Level* level) {
         }
         level->himBuildDelay = done ? 20 * (150 + level->random.nextInt(150)) : 100;
     }
+}
+
+std::string debug(Level* level, int action) {
+    if (level->isClientSide || level->players.empty() || level->dimension->id == Dimension::THE_END)
+        return "只能在主世界的单人游戏里使用";
+    Player* p = level->players[0];
+    Him* him = findHim(level);
+    bool ok = true;
+    // 随机选点可能失败，多试几次
+    auto retry = [&](bool (*build)(Level*, Player*)) {
+        for (int i = 0; i < 40; ++i) if (build(level, p)) return true;
+        return false;
+    };
+    switch (action) {
+        case D_SUMMON:
+            if (him) him->remove();
+            ok = manifest(level, p->x - Mth::sin(p->yRot * Mth::DEGRAD) * 6, p->y - 1.6, p->z + Mth::cos(p->yRot * Mth::DEGRAD) * 6);
+            break;
+        case D_SCARE: ok = jumpScare(level, p); break;
+        case D_SIGHT:
+            if (him) him->remove();
+            level->himSeen = level->himAge = 0;
+            ok = retry(trySighting);
+            level->getLevelData()->himState = HAUNTING;
+            break;
+        case D_STRIP: ok = retry(stripTrees); break;
+        case D_TUNNEL: ok = retry(digTunnel); break;
+        case D_PYRAMID: ok = retry(buildPyramid); break;
+        case D_TORCH: ok = retry(leaveTorch); break;
+        case D_STORM:
+            if (level->stormTicks > 0) { level->stormTicks = 0; level->updateSkyBrightness(); }
+            else { startStorm(level); strike(level, p->x + 8, p->y - 2, p->z); }
+            break;
+        case D_ALTAR: {
+            // 在面前搭好祭坛，只差用打火石点燃地狱岩
+            const int x = (int)std::floor(p->x - Mth::sin(p->yRot * Mth::DEGRAD) * 4);
+            const int z = (int)std::floor(p->z + Mth::cos(p->yRot * Mth::DEGRAD) * 4);
+            const int y = (int)std::floor(p->y - 1.6);
+            for (int dx = -1; dx <= 1; ++dx)
+                for (int dz = -1; dz <= 1; ++dz) {
+                    level->setTile(x + dx, y, z + dz, Tile::goldBlock->id);
+                    level->setTile(x + dx, y + 1, z + dz, 0);
+                    level->setTile(x + dx, y + 2, z + dz, 0);
+                }
+            level->setTile(x, y + 1, z, Tile::netherrack->id);
+            static const int SIDE[4][2] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
+            for (int i = 0; i < 4; ++i)
+                level->setTileAndData(x + SIDE[i][0], y + 1, z + SIDE[i][1], Tile::redstoneTorch->id, 5);
+            break;
+        }
+        case D_RESET:
+            level->getLevelData()->himState = NONE;
+            level->stormTicks = level->scareTicks = 0;
+            level->updateSkyBrightness();
+            if (him) him->remove();
+            break;
+        case D_DAY: {
+            const long day = Level::TICKS_PER_DAY;
+            level->setTime(level->getTime() - level->getTime() % day + day / 10);
+            level->updateSkyBrightness();
+            break;
+        }
+    }
+    return ok ? "已执行" : "没找到合适的位置（换个地形再试）";
+}
+
+std::string status(Level* level) {
+    char buf[160];
+    Him* him = findHim(level);
+    int dist = -1;
+    if (him && !level->players.empty()) {
+        const double dx = him->x - level->players[0]->x, dz = him->z - level->players[0]->z;
+        dist = (int)std::sqrt(dx * dx + dz * dz);
+    }
+    snprintf(buf, sizeof(buf), "状态:%s 距离:%d 偷看:%ds 痕迹:%ds 雷雨:%ds",
+        level->getLevelData()->himState == NONE ? "未召唤" : "出没中", dist,
+        level->himSightDelay / 20, level->himBuildDelay / 20, level->stormTicks / 20);
+    return buf;
 }
 
 }

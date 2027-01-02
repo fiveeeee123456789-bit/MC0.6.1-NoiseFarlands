@@ -38,6 +38,7 @@ void Inventory::swapSurvival() {
 
 void Inventory::setCreative(bool creative) {
 	if (creative == _isCreative) return;
+	_creativeHotbar = -1;
 	if (creative) {
 		swapSurvival();                 // 生存内容进 stash，items 换成暂存区
 		for (size_t i = 0; i < items.size(); ++i) delete items[i];
@@ -52,6 +53,120 @@ void Inventory::setCreative(bool creative) {
 		_isCreative = false;
 	}
 	selected = 0;
+}
+
+bool Inventory::sameItem(const ItemInstance* a, const ItemInstance* b) {
+	return a && b && a->id == b->id && a->getAuxValue() == b->getAuxValue();
+}
+
+void Inventory::prepareHotbar(int count) {
+	if (count < 1 || count > MAX_SELECTION_SIZE) count = MAX_SELECTION_SIZE;
+	_hotbarCount = count;
+	const int first = MAX_SELECTION_SIZE;
+
+	if (_isCreative) {
+		if (_creativeHotbar < 0) {          // 在清单后面追加独立的快捷栏格子
+			const int start = (int)items.size();
+			std::vector<ItemInstance*> copies(MAX_SELECTION_SIZE, (ItemInstance*)NULL);
+			for (int i = 0; i < MAX_SELECTION_SIZE; ++i)
+				if (ItemInstance* linked = getLinked(i)) copies[i] = new ItemInstance(*linked);
+			items.insert(items.end(), copies.begin(), copies.end());
+			numTotalSlots = (int)items.size();
+			_creativeHotbar = start;
+		}
+	} else {
+		// 快捷栏内容排到最前面的 count 格，其余依次往后
+		std::vector<ItemInstance*> hot(count, (ItemInstance*)NULL), rest;
+		std::vector<bool> used(items.size(), false);
+		for (int i = 0; i < count; ++i) {
+			const int s = linkedSlots[i].inventorySlot;
+			if (s >= first && s < (int)items.size() && !used[s]) { hot[i] = items[s]; used[s] = true; }
+		}
+		for (int s = first; s < (int)items.size(); ++s)
+			if (!used[s] && items[s]) rest.push_back(items[s]);
+
+		std::vector<ItemInstance*> out(items.size(), (ItemInstance*)NULL);
+		for (int i = 0; i < count; ++i) out[first + i] = hot[i];
+		size_t r = 0;
+		for (int s = first + count; s < (int)out.size() && r < rest.size(); ++s) out[s] = rest[r++];
+		for (int s = first; s < first + count && r < rest.size(); ++s)
+			if (!out[s]) out[s] = rest[r++];
+		items.swap(out);
+	}
+	for (int i = 0; i < MAX_SELECTION_SIZE; ++i)
+		linkedSlots[i].inventorySlot = i < count ? hotbarSlot(i) : -1;
+	if (selected >= count) selected = 0;
+}
+
+int Inventory::hotbarSlot(int i) const {
+	return (_isCreative ? _creativeHotbar : (int)MAX_SELECTION_SIZE) + i;
+}
+
+bool Inventory::isHotbarSlot(int slot) const {
+	const int first = hotbarSlot(0);
+	return slot >= first && slot < first + _hotbarCount;
+}
+
+void Inventory::clickSlot(int slot, ItemInstance*& cursor, bool secondary) {
+	if (slot < MAX_SELECTION_SIZE || slot >= (int)items.size()) return;
+	ItemInstance*& here = items[slot];
+
+	if (!cursor) {
+		if (!here) return;
+		if (secondary && here->count > 1) {          // 拿起一半（向上取整）
+			cursor = new ItemInstance(*here);
+			cursor->count = (here->count + 1) / 2;
+			here->count -= cursor->count;
+		} else {
+			cursor = here;
+			here = NULL;
+		}
+		return;
+	}
+	if (!here) {
+		if (secondary && cursor->count > 1) {        // 放下一个
+			here = new ItemInstance(*cursor);
+			here->count = 1;
+			--cursor->count;
+		} else {
+			here = cursor;
+			cursor = NULL;
+		}
+		return;
+	}
+	if (sameItem(here, cursor) && here->getMaxStackSize() > 1) {   // 合并
+		int move = here->getMaxStackSize() - here->count;
+		if (move > cursor->count) move = cursor->count;
+		if (secondary && move > 1) move = 1;
+		if (move > 0) {
+			here->count += move;
+			cursor->count -= move;
+		}
+		if (cursor->count <= 0) { delete cursor; cursor = NULL; }
+		return;
+	}
+	std::swap(here, cursor);
+}
+
+void Inventory::quickMove(int slot) {
+	if (slot < MAX_SELECTION_SIZE || slot >= (int)items.size() || !items[slot]) return;
+	const bool fromHotbar = isHotbarSlot(slot);
+	const int from = fromHotbar ? hotbarSlot(_hotbarCount) : hotbarSlot(0);
+	const int to = fromHotbar ? (int)items.size() : hotbarSlot(0) + _hotbarCount;
+	ItemInstance*& source = items[slot];
+	// 先合并到同类堆叠，再找空格
+	for (int s = from; s < to && source; ++s) {
+		ItemInstance* target = items[s];
+		if (!sameItem(target, source)) continue;
+		int move = target->getMaxStackSize() - target->count;
+		if (move > source->count) move = source->count;
+		if (move <= 0) continue;
+		target->count += move;
+		source->count -= move;
+		if (source->count <= 0) { delete source; source = NULL; }
+	}
+	for (int s = from; s < to && source; ++s)
+		if (!items[s]) { items[s] = source; source = NULL; }
 }
 
 ListTag* Inventory::save(ListTag* listTag) {
@@ -91,6 +206,7 @@ int Inventory::getSelectionSize() {
 }
 
 void Inventory::setupDefault() {
+	_creativeHotbar = -1;
 	clearInventory();
 	int Sel[MAX_SELECTION_SIZE] = {0};
 

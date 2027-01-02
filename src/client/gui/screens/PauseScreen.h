@@ -38,6 +38,7 @@ private:
 	//	Button* bThirdPerson;
 
 	// OptionButton bSound;
+	Button* bHimDebug = NULL;
 	OptionButton bThirdPerson;
     OptionButton bHideGui;
 };

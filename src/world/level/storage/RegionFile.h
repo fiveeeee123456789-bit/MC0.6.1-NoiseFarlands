@@ -24,11 +24,14 @@ public:
 private:
     struct ChunkInfo {
         uint32_t sectorStart;   // 起始扇区号（0 表示未使用）
-        uint32_t sizeBytes;     // 数据字节数（不含长度头）
+        uint32_t sizeBytes;     // 数据字节数（不含长度头），打开文件时从区块头读出
     };
 
     bool loadOffsetTable();
     bool saveOffsetTable();
+    static uint32_t sectorsFor(uint32_t dataBytes) {
+        return (dataBytes + (uint32_t)sizeof(uint32_t) + SECTOR_SIZE - 1) / SECTOR_SIZE;
+    }
     uint32_t allocateSectors(uint32_t sectorsNeeded);
     void freeSectors(uint32_t startSector, uint32_t sectorCount);
 

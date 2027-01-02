@@ -256,6 +256,8 @@ void Minecraft::selectLevel( const std::string& levelId, const std::string& leve
 
 	// note: settings is useless beyond this point, since it's
 	//       either copied to LevelData (or LevelData read from file)
+	// 新世界立刻写一次 level.dat：生成途中被杀也能在列表里看到
+	if (level->isNew()) level->saveLevelData();
 	setLevel(level, "Generating level");
 	setIsCreativeMode(level->getLevelData()->getGameType() == GameType::Creative);
 	_running = true;
@@ -321,7 +323,7 @@ void Minecraft::leaveGame(bool renameLevel /*=false*/)
 
 	if (saveLevel) {
 		// If server or wanting to save level as client, save all unsaved chunks!
-		level->getChunkSource()->saveAll(true);
+		level->saveGame();
 	}
 
 	LOGI("Clearing levels\n");

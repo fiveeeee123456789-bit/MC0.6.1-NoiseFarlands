@@ -70,30 +70,14 @@ public:
         }
 
         LevelChunk* newChunk = load(x, z);
-        bool updateLights = false;
         if (newChunk == NULL) {
-        if (source == NULL) {
-            return emptyChunk;
-        } else {
+            if (source == NULL) return emptyChunk;
             newChunk = source->getChunk(x, z);
-        }
-        } else {
-            updateLights = true;
+            // 生成过的区块都存盘：重进时不会因为生成参数不同而变样
+            if (newChunk != emptyChunk) newChunk->unsaved = true;
         }
         chunks[key] = newChunk;
         newChunk->lightLava();
-
-        if (updateLights) {
-            for (int cx = 0; cx < 16; cx++) {
-                for (int cz = 0; cz < 16; cz++) {
-                    int height = level->getHeightmap((int)(cx + x * 16), (int)(cz + z * 16));
-                    for (int cy = height; cy >= 0; cy--) {
-                        level->updateLight(LightLayer::Sky, (int)(cx + x * 16), cy, (int)(cz + z * 16), (int)(cx + x * 16), cy, (int)(cz + z * 16));
-                        level->updateLight(LightLayer::Block, (int)(cx + x * 16 - 1), cy, (int)(cz + z * 16 - 1), (int)(cx + x * 16 + 1), cy, (int)(cz + z * 16 + 1));
-                    }
-                }
-            }
-        }
 
         if (newChunk != NULL) {
             newChunk->load();

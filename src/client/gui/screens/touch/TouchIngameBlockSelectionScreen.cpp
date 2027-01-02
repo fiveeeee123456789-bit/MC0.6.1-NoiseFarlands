@@ -60,7 +60,8 @@ static int tabIconId(int tab) {
 }
 
 IngameBlockSelectionScreen::IngameBlockSelectionScreen()
-:	_tab(0), _creative(false), _cols(9), _gridX(0), _gridY(0), _gridH(0), _hotbarY(0),
+:	_cursor(NULL), _holdTicks(0), _sinceTap(100), _lastTapSlot(-1), _longPressed(false), _mouseX(0), _mouseY(0),
+	_tab(0), _creative(false), _cols(9), _gridX(0), _gridY(0), _gridH(0), _hotbarY(0),
 	_px(0), _py(0), _pw(0), _ph(0),
 	_scroll(0), _pressed(false), _dragging(false), _pressX(0), _pressY(0), _pressScroll(0),
 	bDone(3, "完成"), bCraft(1, "合成"), bArmor(4, "盔甲")
@@ -72,6 +73,7 @@ void IngameBlockSelectionScreen::init()
 	_creative = minecraft->isCreativeMode();
 	// 兜底：无论从哪条路径切换模式，打开时都保证清单与模式一致
 	minecraft->player->inventory->setCreative(_creative);
+	minecraft->player->inventory->prepareHotbar(hotbarSlots());
 	buttons.push_back(&bDone);
 	if (!_creative) {
 		buttons.push_back(&bCraft);
@@ -112,6 +114,7 @@ void IngameBlockSelectionScreen::rebuild()
 	Inventory* inventory = minecraft->player->inventory;
 	_slots.clear();
 	for (int i = Inventory::MAX_SELECTION_SIZE; i < inventory->getContainerSize(); ++i) {
+		if (inventory->isHotbarSlot(i)) continue;   // 快捷栏单独画在下面
 		const ItemInstance* item = inventory->getItem(i);
 		if (_creative) {
 			if (!item || !item->getItem()) continue;
@@ -134,6 +137,7 @@ void IngameBlockSelectionScreen::rebuild()
 
 void IngameBlockSelectionScreen::removed()
 {
+	giveBackCursor();
 	minecraft->gui.inventoryUpdated();
 }
 
@@ -180,11 +184,103 @@ void IngameBlockSelectionScreen::updateDrag()
 	}
 }
 
+// 关闭界面时手上的物品放回背包，放不下就丢到地上
+void IngameBlockSelectionScreen::giveBackCursor()
+{
+	if (!_cursor) return;
+	Player* player = minecraft->player;
+	if (_creative) delete _cursor;
+	else {
+		player->inventory->add(_cursor);
+		if (_cursor->count > 0) player->drop(_cursor, false);
+		else delete _cursor;
+	}
+	_cursor = NULL;
+}
+
+bool IngameBlockSelectionScreen::inCatalog(int x, int y) const
+{
+	return _creative && x >= _gridX && x < _gridX + _cols * CELL && y >= _gridY && y < _gridY + _gridH;
+}
+
+int IngameBlockSelectionScreen::slotAt(int x, int y)
+{
+	const int hot = hotbarAt(x, y);
+	if (hot >= 0) return minecraft->player->inventory->hotbarSlot(hot);
+	const int cell = cellAt(x, y);
+	return cell >= 0 ? _slots[cell] : -1;
+}
+
+void IngameBlockSelectionScreen::activate(int x, int y, bool secondary)
+{
+	Inventory* inventory = minecraft->player->inventory;
+	const int slot = slotAt(x, y);
+
+	if (inCatalog(x, y)) {          // 创造清单：无限取用
+		const ItemInstance* item = slot >= 0 ? inventory->getItem(slot) : NULL;
+		if (!_cursor) {
+			if (!item) return;
+			_cursor = new ItemInstance(*item);
+			_cursor->count = secondary ? 1 : _cursor->getMaxStackSize();
+		} else if (Inventory::sameItem(_cursor, item)) {
+			if (_cursor->count < _cursor->getMaxStackSize()) ++_cursor->count;
+		} else {                    // 放回清单 = 丢弃
+			delete _cursor;
+			_cursor = NULL;
+		}
+		minecraft->soundEngine->playUI("random.click", 1, 1);
+		return;
+	}
+
+	if (slot >= 0) {
+		const bool doubleTap = !secondary && slot == _lastTapSlot && _sinceTap <= 6;
+		if (doubleTap && _cursor && !inventory->getItem(slot)) {
+			inventory->clickSlot(slot, _cursor, false);   // 放回原处
+			inventory->quickMove(slot);                   // 再快速转移
+			_lastTapSlot = -1;
+		} else {
+			inventory->clickSlot(slot, _cursor, secondary);
+			_lastTapSlot = slot;
+			_sinceTap = 0;
+		}
+		if (inventory->isHotbarSlot(slot)) inventory->selectSlot(slot - inventory->hotbarSlot(0));
+		minecraft->soundEngine->playUI("random.pop2", 1.0f, 0.3f);
+		rebuild();
+		return;
+	}
+
+	// 面板外：丢弃
+	if (_cursor && (x < _px || x >= _px + _pw || y < _py - 22 || y >= _py + _ph)) {
+		ItemInstance* out = new ItemInstance(*_cursor);
+		if (secondary && _cursor->count > 1) { out->count = 1; --_cursor->count; }
+		else { delete _cursor; _cursor = NULL; }
+		minecraft->player->drop(out, false);
+		delete out;
+	}
+}
+
+void IngameBlockSelectionScreen::tick()
+{
+	++_sinceTap;
+	if (!_pressed || _dragging || _longPressed) return;
+	// 长按 = 右键
+	if (++_holdTicks >= 8 && slotAt(_pressX, _pressY) >= 0) {
+		_longPressed = true;
+		activate(_pressX, _pressY, true);
+	}
+}
+
 void IngameBlockSelectionScreen::mouseClicked(int x, int y, int buttonNum)
 {
+	_mouseX = x; _mouseY = y;
+	if (buttonNum == MouseAction::ACTION_RIGHT) {
+		activate(x, y, true);
+		return;
+	}
 	if (buttonNum != MouseAction::ACTION_LEFT) return;
 	_pressed = true;
-	_dragging = false;
+	_dragging = _longPressed = false;
+	_holdTicks = 0;
 	_pressX = x; _pressY = y; _pressScroll = _scroll;
 	Screen::mouseClicked(x, y, buttonNum);
 }
@@ -193,40 +289,31 @@ void IngameBlockSelectionScreen::mouseReleased(int x, int y, int buttonNum)
 {
 	if (buttonNum != MouseAction::ACTION_LEFT) return;
 	updateDrag();
-	const bool wasTap = _pressed && !_dragging;
-	_pressed = _dragging = false;
+	const bool wasTap = _pressed && !_dragging && !_longPressed;
+	const bool wasLong = _longPressed;
+	_pressed = _dragging = _longPressed = false;
+	_mouseX = x; _mouseY = y;
+	if (wasLong) return;
 
 	if (wasTap) {
-		Inventory* inventory = minecraft->player->inventory;
 		// 分类标签
 		if (_creative && y >= _py - 20 && y < _py) {
-			const int tw = TAB_W;
-			const int rel = x - (width / 2 - tw * TABS / 2);
-			if (rel >= 0 && rel < tw * TABS) {
+			const int rel = x - (width / 2 - TAB_W * TABS / 2);
+			if (rel >= 0 && rel < TAB_W * TABS) {
 				minecraft->soundEngine->playUI("random.click", 1, 1);
-				_tab = rel / tw;
+				_tab = rel / TAB_W;
 				_scroll = 0;
 				rebuild();
 				return;
 			}
 		}
-		const int hot = hotbarAt(x, y);
-		if (hot >= 0) {
-			inventory->selectSlot(hot);
-			minecraft->soundEngine->playUI("random.click", 1, 1);
-			return;
-		}
-		const int cell = cellAt(x, y);
-		if (cell >= 0 && cell == cellAt(_pressX, _pressY) && inventory->getItem(_slots[cell])) {
-			// 放进当前选中的快捷栏格
-			if (inventory->selected >= hotbarSlots()) inventory->selectSlot(0);
-			inventory->moveToSelectionSlot(inventory->selected, _slots[cell], true);
-			minecraft->gui.flashSlot(inventory->selected);
-			minecraft->soundEngine->playUI("random.pop2", 1.0f, 0.3f);
+		const bool onButton = x >= bDone.x && x < bDone.x + bDone.width;
+		if (!onButton) {
+			activate(x, y, false);
 			return;
 		}
 	}
-	// 注意：Screen 的按钮处理可能关闭本界面，必须放在最后
+	// 注意：按钮处理可能关闭本界面，必须放在最后
 	Screen::mouseReleased(x, y, buttonNum);
 }
 
@@ -308,7 +395,7 @@ void IngameBlockSelectionScreen::render(int xm, int ym, float a)
 	const float scale = minecraft->height / (float)height;
 	glEnable(GL_SCISSOR_TEST);
 	glScissor(0, (int)((height - _gridY - _gridH) * scale), minecraft->width, (int)(_gridH * scale));
-	const ItemInstance* selected = inventory->getSelected();
+	const ItemInstance* selected = NULL;
 	const int first = (int)_scroll / CELL * _cols;
 	const int cells = (_gridH / CELL + 2) * _cols;
 	for (int i = first; i < first + cells; ++i) {
@@ -336,7 +423,16 @@ void IngameBlockSelectionScreen::render(int xm, int ym, float a)
 	const int n = hotbarSlots();
 	const int left = width / 2 - n * CELL / 2;
 	for (int i = 0; i < n; ++i)
-		drawSlot(left + i * CELL, _hotbarY, inventory->getLinked(i), i == inventory->selected);
+		{
+		const ItemInstance* item = inventory->getLinked(i);
+		drawSlot(left + i * CELL, _hotbarY, item, i == inventory->selected);
+		if (item && item->count > 1) {
+			char buf[16] = { 0 };
+			Gui::itemCountItoa(buf, item->count);
+			glEnable2(GL_TEXTURE_2D);
+			drawString(f, buf, left + i * CELL + 17 - f->width(buf), _hotbarY + 9, 0xffffffff);
+		}
+	}
 
 	// 耐久条
 	Tesselator& t = Tesselator::instance;
@@ -351,6 +447,18 @@ void IngameBlockSelectionScreen::render(int xm, int ym, float a)
 	glEnable2(GL_TEXTURE_2D);
 
 	Screen::render(xm, ym, a);
+
+	// 手上的物品跟着指针走
+	if (_cursor) {
+		int mx = Mouse::getX(), my = Mouse::getY();
+		toGUICoordinate(mx, my);
+		drawIcon(_cursor, mx - 8, my - 8);
+		if (_cursor->count > 1) {
+			char buf[16] = { 0 };
+			Gui::itemCountItoa(buf, _cursor->count);
+			drawString(f, buf, mx + 9 - f->width(buf), my + 1, 0xffffffff);
+		}
+	}
 	glEnable2(GL_DEPTH_TEST);
 }
 

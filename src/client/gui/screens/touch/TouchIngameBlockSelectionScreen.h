@@ -18,6 +18,7 @@ public:
 	virtual void init() override;
 	virtual void setupPositions() override;
 	virtual void removed() override;
+	virtual void tick() override;
 	void render(int xm, int ym, float a) override;
 	void buttonClicked(Button* button) override;
 protected:
@@ -32,10 +33,18 @@ private:
 	int hotbarSlots();
 	int cellAt(int x, int y) const;
 	int hotbarAt(int x, int y);
+	int slotAt(int x, int y);       // 点到的实际格号（创造清单返回清单格），没有则 -1
+	bool inCatalog(int x, int y) const;
+	void activate(int x, int y, bool secondary);
+	void giveBackCursor();
 	void drawSlot(int x, int y, const ItemInstance* item, bool highlight);
 	void drawPanel(int x, int y, int w, int h);
 	void drawIcon(const ItemInstance* item, int x, int y);
 
+	ItemInstance* _cursor;          // 手上拿着的物品
+	int _holdTicks, _sinceTap, _lastTapSlot;
+	bool _longPressed;
+	int _mouseX, _mouseY;
 	std::vector<int> _slots;        // 物品栏里的实际格号
 	int _tab;
 	bool _creative;

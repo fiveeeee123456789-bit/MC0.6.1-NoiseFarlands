@@ -277,7 +277,8 @@ void SimpleChooseLevelScreen::buttonClicked( Button* button )
             seed = Util::hashCode(seedString);
         }
     }
-    std::string levelId = getUniqueLevelName(tLevelName.text);
+    const std::string levelName = Util::stringTrim(tLevelName.text);
+    const std::string levelId = minecraft->getLevelSource()->makeLevelId(levelName);
 
     // 🔧 useEndGenerator 通过 LevelSettings 传入
     LevelSettings settings(seed, gamemode, cheatsEnabled, (noiseMode == 3));
@@ -288,7 +289,7 @@ void SimpleChooseLevelScreen::buttonClicked( Button* button )
     opts.set(OPTIONS_DOUBLE_FARLANDS,  (noiseMode == 2));
 	opts.set(OPTIONS_END_GENERATOR, (noiseMode == 3));
 
-    minecraft->selectLevel(levelId, levelId, settings);
+    minecraft->selectLevel(levelId, levelName.empty() ? levelId : levelName, settings);
     minecraft->hostMultiplayer();
     minecraft->setScreen(new ProgressScreen());
     hasChosen = true;
