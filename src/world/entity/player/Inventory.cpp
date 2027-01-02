@@ -17,7 +17,7 @@ Inventory::Inventory( Player* player, bool creativeMode )
 	selected(0)
 {
 	setupDefault();
-	compressLinkedSlotList(0);
+	if (!_isCreative) compressLinkedSlotList(0);
 }
 
 Inventory::~Inventory() {
@@ -46,7 +46,6 @@ void Inventory::setCreative(bool creative) {
 		numTotalSlots = (int)items.size();
 		_isCreative = true;
 		setupDefault();
-		compressLinkedSlotList(0);
 	} else {
 		for (size_t i = 0; i < items.size(); ++i) { delete items[i]; items[i] = NULL; }
 		swapSurvival();                 // 取回生存内容
@@ -109,8 +108,10 @@ bool Inventory::isHotbarSlot(int slot) const {
 
 void Inventory::clickSlot(int slot, ItemInstance*& cursor, bool secondary) {
 	if (slot < MAX_SELECTION_SIZE || slot >= (int)items.size()) return;
-	ItemInstance*& here = items[slot];
+	clickStack(items[slot], cursor, secondary);
+}
 
+void Inventory::clickStack(ItemInstance*& here, ItemInstance*& cursor, bool secondary) {
 	if (!cursor) {
 		if (!here) return;
 		if (secondary && here->count > 1) {          // 拿起一半（向上取整）
@@ -167,6 +168,33 @@ void Inventory::quickMove(int slot) {
 	}
 	for (int s = from; s < to && source; ++s)
 		if (!items[s]) { items[s] = source; source = NULL; }
+}
+
+ListTag* Inventory::saveCreativeHotbar(ListTag* listTag) {
+	if (!_isCreative || _creativeHotbar < 0) return listTag;
+	for (int i = 0; i < MAX_SELECTION_SIZE; ++i) {
+		ItemInstance* item = items[_creativeHotbar + i];
+		if (!item) continue;
+		CompoundTag* tag = new CompoundTag();
+		tag->putByte("Slot", (char)i);
+		item->save(tag);
+		listTag->add(tag);
+	}
+	return listTag;
+}
+
+void Inventory::loadCreativeHotbar(ListTag* listTag) {
+	if (!_isCreative || _creativeHotbar < 0) return;
+	for (int i = 0; i < listTag->size(); ++i) {
+		CompoundTag* tag = (CompoundTag*)listTag->get(i);
+		const int slot = tag->getByte("Slot");
+		if (slot < 0 || slot >= MAX_SELECTION_SIZE) continue;
+		ItemInstance* item = ItemInstance::fromTag(tag);
+		if (!item) continue;
+		delete items[_creativeHotbar + slot];
+		items[_creativeHotbar + slot] = item;
+		linkedSlots[slot].inventorySlot = _creativeHotbar + slot;
+	}
 }
 
 ListTag* Inventory::save(ListTag* listTag) {
@@ -495,8 +523,16 @@ for (int id = 256; id < 512; ++id) {
 			item->count = 5;
 	}
 
-	for (int i = 0; i < MAX_SELECTION_SIZE; ++i) {
-		linkedSlots[i] = LinkedSlot(Sel[i]);
+	if (_isCreative) {
+		// 和原版一样：快捷栏开局为空，物品都在创造清单里
+		_creativeHotbar = (int)items.size();
+		items.resize(items.size() + MAX_SELECTION_SIZE, (ItemInstance*)NULL);
+		numTotalSlots = (int)items.size();
+		for (int i = 0; i < MAX_SELECTION_SIZE; ++i)
+			linkedSlots[i] = LinkedSlot(_creativeHotbar + i);
+	} else {
+		for (int i = 0; i < MAX_SELECTION_SIZE; ++i)
+			linkedSlots[i] = LinkedSlot(Sel[i]);
 	}
 
 	//LOGI("Inventory has %d items\n", (int)items.size());

@@ -5,7 +5,7 @@
 #include "../../../world/level/HimHaunting.h"
 
 static const char* NAMES[HimHaunting::D_COUNT] = {
-	"完整召唤", "突脸", "远处偷看", "无叶树林", "2x2矿道", "沙金字塔", "红石火把", "雷雨开/关", "搭建祭坛", "重置Him", "切到白天" };
+	"完整召唤", "突脸", "远处偷看", "无叶树林", "2x2矿道", "沙金字塔", "红石火把", "雷雨开/关", "搭建祭坛", "重置Him", "切到白天", "落雷", "让Him消失" };
 
 HimDebugScreen::~HimDebugScreen() {
 	for (size_t i = 0; i < buttons.size(); ++i) delete buttons[i];
@@ -13,7 +13,7 @@ HimDebugScreen::~HimDebugScreen() {
 
 void HimDebugScreen::init() {
 	for (int i = 0; i <= HimHaunting::D_COUNT; ++i)
-		buttons.push_back(new Touch::TButton(i, i < HimHaunting::D_COUNT ? NAMES[i] : "返回游戏"));
+		buttons.push_back(new Touch::TButton(i, i < HimHaunting::D_COUNT ? NAMES[i] : "返回调试面板"));
 }
 
 void HimDebugScreen::setupPositions() {
@@ -38,10 +38,10 @@ void HimDebugScreen::render(int xm, int ym, float a) {
 
 void HimDebugScreen::buttonClicked(Button* button) {
 	const int action = button->id;
-	if (action >= HimHaunting::D_COUNT) { minecraft->setScreen(NULL); return; }
+	if (action >= HimHaunting::D_COUNT) { minecraft->screenChooser.setScreen(SCREEN_DEBUG); return; }
 	_message = HimHaunting::debug(minecraft->level, action);
 	// 需要回到游戏里看效果的操作直接关闭界面
-	if (action <= HimHaunting::D_SIGHT || action == HimHaunting::D_STORM) {
+	if (action <= HimHaunting::D_SIGHT || action == HimHaunting::D_STORM || action == HimHaunting::D_BOLT) {
 		if (_message == "已执行") minecraft->setScreen(NULL);
 	}
 }

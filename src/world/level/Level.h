@@ -129,6 +129,8 @@ public:
     int stormTicks = 0, scareTicks = 0;
     int himSeen = 0, himAge = 0, himSightDelay = 600, himBuildDelay = 1200;
 
+    // 重算天空亮度并让渲染器重建区块
+    void refreshSky() { updateSkyDarken(); }
     // 把存档记录的生成参数套到全局选项上；析构时还原
     void applyGeneratorSettings();
     std::string _previousGeneratorSettings;

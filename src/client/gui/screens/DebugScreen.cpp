@@ -1,4 +1,5 @@
 #include "DebugScreen.h"
+#include "HimDebugScreen.h"
 #include "../components/Button.h"
 #include "../../Minecraft.h"
 #include "../../player/LocalPlayer.h"
@@ -64,6 +65,8 @@ void DebugScreen::init()
     b = new Button(ACT_IMMUTABLE, "不可修改"); buttons.push_back(b); extraButtons.push_back(b);
     b = new Button(ACT_NAMETAGS, "名牌"); buttons.push_back(b); extraButtons.push_back(b);
     b = new Button(ACT_PARTICLES, "粒子"); buttons.push_back(b); extraButtons.push_back(b);
+
+    b = new Button(ACT_HIM, "Him 功能 >"); buttons.push_back(b); extraButtons.push_back(b);
 
     Button* closeBtn = new Button(99, "关闭");
     buttons.push_back(closeBtn);
@@ -183,6 +186,8 @@ void DebugScreen::buttonClicked(Button* button)
         if (pr) pr->debugFpsMeterKeyPress(id);
         return;
     }
+
+    if (id == ACT_HIM) { mc->setScreen(new HimDebugScreen()); return; }
 
     executeExtraAction(id);
     if (id != ACT_OPEN_ARMOR && id != ACT_PRERENDER) mc->setScreen(NULL);

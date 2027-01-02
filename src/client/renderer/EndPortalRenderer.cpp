@@ -151,7 +151,7 @@ void renderRain(Level* level, Textures* textures, Mob* camera, float a) {
     const double cy = camera->yOld + (camera->y - camera->yOld) * a;
     const double cz = camera->zOld + (camera->z - camera->zOld) * a;
     const float yaw = camera->yRot * Mth::DEGRAD;
-    const float sx = std::cos(yaw) * 0.5f, sz = std::sin(yaw) * 0.5f;   // 雨丝面向相机
+    const float sx = std::cos(yaw) * 0.22f, sz = std::sin(yaw) * 0.22f;   // 雨丝面向相机
     const float time = getTimeS();
 
     Tesselator& t = Tesselator::instance;
@@ -162,7 +162,7 @@ void renderRain(Level* level, Textures* textures, Mob* camera, float a) {
     glDisable2(GL_ALPHA_TEST);
     glDepthMask(false);
     t.begin();
-    t.color(170, 190, 255, 190);
+    t.color(190, 205, 255, 110);
     const int64_t bx = Mth::floor64(cx), bz = Mth::floor64(cz);
     for (int64_t x = bx - 6; x <= bx + 6; ++x)
         for (int64_t z = bz - 6; z <= bz + 6; ++z) {

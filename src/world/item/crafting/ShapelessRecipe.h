@@ -37,6 +37,7 @@ public:
         for (int y = 0; y < 3; y++) {
             for (int x = 0; x < 3; x++) {
                 ItemInstance* item = craftSlots->getItem(x, y);
+                if (item && item->isNull()) item = NULL;
 
                 if (item) {
                     bool found = false;
@@ -68,6 +69,12 @@ public:
 
     int size() {
         return (int)ingredients.size();
+    }
+
+    bool getLayout(int n, ItemInstance* out) {
+        if ((int)ingredients.size() > n * n) return false;
+        for (size_t i = 0; i < ingredients.size(); ++i) out[i] = ingredients[i];
+        return true;
     }
 
 	int getCraftingSize() {

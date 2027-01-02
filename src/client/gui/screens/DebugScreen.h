@@ -59,6 +59,7 @@ private:
     static const int ACT_NAMETAGS         = 117;
     static const int ACT_PARTICLES        = 118;
     static const int ACT_BACK             = 119;   // 新增
+    static const int ACT_HIM              = 120;
 };
 
 #endif // DEBUGSCREEN_H

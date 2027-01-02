@@ -35,6 +35,11 @@ public:
 	bool isHotbarSlot(int slot) const;
 	// 点击一个格子。cursor 是手上拿着的物品；secondary = 右键 / 长按
 	void clickSlot(int slot, ItemInstance*& cursor, bool secondary);
+	static void clickStack(ItemInstance*& here, ItemInstance*& cursor, bool secondary);
+	bool isCreativeHotbarSlot(int slot) const { return _creativeHotbar >= 0 && slot >= _creativeHotbar && slot < _creativeHotbar + MAX_SELECTION_SIZE; }
+	// 创造模式快捷栏单独存盘
+	ListTag* saveCreativeHotbar(ListTag* tag);
+	void loadCreativeHotbar(ListTag* tag);
 	void quickMove(int slot);                    // 快捷栏 <-> 背包
 	static bool sameItem(const ItemInstance* a, const ItemInstance* b);
 

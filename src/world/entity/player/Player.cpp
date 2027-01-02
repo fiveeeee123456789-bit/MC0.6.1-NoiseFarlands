@@ -572,6 +572,8 @@ void Player::readAdditionalSaveData(CompoundTag* entityTag) {
 		ListTag* inventoryList = entityTag->getList("Inventory");
 		inventory->load(inventoryList);
 	}
+	if (entityTag->contains("CreativeHotbar", Tag::TAG_List))
+		inventory->loadCreativeHotbar(entityTag->getList("CreativeHotbar"));
 	if (entityTag->contains("Armor", Tag::TAG_List)) {
 		loadArmor(armor, entityTag->getList("Armor"));
 	}
@@ -608,6 +610,7 @@ void Player::addAdditonalSaveData(CompoundTag* entityTag) {
     super::addAdditonalSaveData(entityTag);
 	
 	ListTag* inventoryTag = inventory->save(new ListTag());
+	entityTag->put("CreativeHotbar", inventory->saveCreativeHotbar(new ListTag()));
  //   if (inventoryTag->size() > 0)
 		entityTag->put("Inventory", inventoryTag);
 	//else

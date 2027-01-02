@@ -11,7 +11,8 @@
 #include "touch/TouchSelectWorldScreen.h"
 #include "touch/TouchJoinGameScreen.h"
 #include "touch/TouchIngameBlockSelectionScreen.h"
-#include "DebugScreen.h"                  // 新增加
+#include "DebugScreen.h"
+#include "crafting/CraftingGridScreen.h"                  // 新增加
 
 #include "../../Minecraft.h"
 
@@ -29,7 +30,9 @@ Screen* ScreenChooser::createScreen( ScreenId id )
             case SCREEN_JOINGAME:     screen = new Touch::JoinGameScreen(); break;
             case SCREEN_PAUSE:        screen = new PauseScreen(false); break;
             case SCREEN_PAUSEPREV:    screen = new PauseScreen(true); break;
-            case SCREEN_BLOCKSELECTION: screen = new Touch::IngameBlockSelectionScreen(); break;
+            case SCREEN_BLOCKSELECTION: if (_mc->isCreativeMode()) screen = new Touch::IngameBlockSelectionScreen();
+                else screen = new CraftingGridScreen(2);
+                break;
             case SCREEN_JOINBYIP:     screen = new JoinByIPScreen(); break;
             case SCREEN_CONSOLE:      screen = new ConsoleScreen(); break;
             case SCREEN_DEBUG:        screen = new DebugScreen(_mc); break;   // 新增加
@@ -45,7 +48,9 @@ Screen* ScreenChooser::createScreen( ScreenId id )
             case SCREEN_JOINGAME:     screen = new JoinGameScreen(); break;
             case SCREEN_PAUSE:        screen = new PauseScreen(false); break;
             case SCREEN_PAUSEPREV:    screen = new PauseScreen(true); break;
-            case SCREEN_BLOCKSELECTION: screen = new Touch::IngameBlockSelectionScreen(); break;
+            case SCREEN_BLOCKSELECTION: if (_mc->isCreativeMode()) screen = new Touch::IngameBlockSelectionScreen();
+                else screen = new CraftingGridScreen(2);
+                break;
             case SCREEN_JOINBYIP:     screen = new JoinByIPScreen(); break;
             case SCREEN_CONSOLE:      screen = new ConsoleScreen(); break;
             case SCREEN_DEBUG:        screen = new DebugScreen(_mc); break;   // 新增加

@@ -182,8 +182,8 @@ void Gui::render(float a, bool mouseFree, int xMouse, int yMouse) {
 		renderDebugInfo();
 	}
 
-	// 绘制调试按钮（右下角）
-if (!minecraft->screen) {
+	// 绘制调试按钮（设置里开启“调试模式”才显示）
+if (!minecraft->screen && minecraft->options.getBooleanValue(OPTIONS_DEBUG_MODE)) {
     float invScale = InvGuiScale;
     float x0 = _debugBtnRect._x0 * invScale;
     float y0 = _debugBtnRect._y0 * invScale;
@@ -260,7 +260,8 @@ void Gui::handleClick(int button, int x, int y) {
     if (button != MouseAction::ACTION_LEFT) return;
 
     // Debug 按钮直接用屏幕坐标检测（不用转换成 Gui 逻辑坐标）
-    if (x >= _debugBtnRect._x0 && x < _debugBtnRect._x1 &&
+    if (minecraft->options.getBooleanValue(OPTIONS_DEBUG_MODE) &&
+        x >= _debugBtnRect._x0 && x < _debugBtnRect._x1 &&
         y >= _debugBtnRect._y0 && y < _debugBtnRect._y1) {
         minecraft->soundEngine->playUI("random.click", 1, 1);
         minecraft->screenChooser.setScreen(SCREEN_DEBUG);

@@ -114,7 +114,7 @@ void IngameBlockSelectionScreen::rebuild()
 	Inventory* inventory = minecraft->player->inventory;
 	_slots.clear();
 	for (int i = Inventory::MAX_SELECTION_SIZE; i < inventory->getContainerSize(); ++i) {
-		if (inventory->isHotbarSlot(i)) continue;   // 快捷栏单独画在下面
+		if (inventory->isHotbarSlot(i) || inventory->isCreativeHotbarSlot(i)) continue;   // 快捷栏单独画在下面
 		const ItemInstance* item = inventory->getItem(i);
 		if (_creative) {
 			if (!item || !item->getItem()) continue;

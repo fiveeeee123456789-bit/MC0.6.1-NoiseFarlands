@@ -144,7 +144,7 @@ void strike(Level* level, double x, double y, double z) {
 
 void startStorm(Level* level) {
     level->stormTicks = 20 * 120;
-    level->updateSkyBrightness();
+    level->refreshSky();
 }
 
 // 把 Him 放到玩家眼前
@@ -202,7 +202,7 @@ void tick(Level* level) {
             Player* p = level->players[0];
             strike(level, p->x + level->random.nextInt(48) - 24, p->y - 2, p->z + level->random.nextInt(48) - 24);
         }
-        if (level->stormTicks == 0) level->updateSkyBrightness();
+        if (level->stormTicks == 0) level->refreshSky();
     }
     if (level->players.empty()) return;
     Player* p = level->players[0];
@@ -275,7 +275,7 @@ std::string debug(Level* level, int action) {
         case D_PYRAMID: ok = retry(buildPyramid); break;
         case D_TORCH: ok = retry(leaveTorch); break;
         case D_STORM:
-            if (level->stormTicks > 0) { level->stormTicks = 0; level->updateSkyBrightness(); }
+            if (level->stormTicks > 0) { level->stormTicks = 0; level->refreshSky(); }
             else { startStorm(level); strike(level, p->x + 8, p->y - 2, p->z); }
             break;
         case D_ALTAR: {
@@ -298,13 +298,21 @@ std::string debug(Level* level, int action) {
         case D_RESET:
             level->getLevelData()->himState = NONE;
             level->stormTicks = level->scareTicks = 0;
-            level->updateSkyBrightness();
+            level->refreshSky();
             if (him) him->remove();
+            break;
+        case D_BOLT:
+            strike(level, p->x - Mth::sin(p->yRot * Mth::DEGRAD) * 10, p->y - 2, p->z + Mth::cos(p->yRot * Mth::DEGRAD) * 10);
+            break;
+        case D_VANISH:
+            ok = him != NULL;
+            level->scareTicks = 0;
+            if (him) vanish(level, him);
             break;
         case D_DAY: {
             const long day = Level::TICKS_PER_DAY;
             level->setTime(level->getTime() - level->getTime() % day + day / 10);
-            level->updateSkyBrightness();
+            level->refreshSky();
             break;
         }
     }

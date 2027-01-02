@@ -40,6 +40,8 @@
 #include "../gui/screens/FurnaceScreen.h"
 #include "../gui/screens/ChestScreen.h"
 #include "../gui/screens/crafting/WorkbenchScreen.h"
+#include "../gui/screens/crafting/CraftingGridScreen.h"
+#include "../../world/item/crafting/Recipe.h"
 #include "../gui/screens/crafting/StonecutterScreen.h"
 #include "../gui/screens/InBedScreen.h"
 #include "../gui/screens/TextEditScreen.h"
@@ -763,7 +765,7 @@ void LocalPlayer::_init() {
 void LocalPlayer::startCrafting(int x, int y, int z, int tableSize) {
 #ifndef STANDALONE_SERVER
 	if (!minecraft->isCreativeMode())
-		minecraft->setScreen( new WorkbenchScreen(tableSize) );
+		minecraft->setScreen( new CraftingGridScreen(tableSize == Recipe::SIZE_2X2 ? 2 : 3) );
 #endif
 }
 

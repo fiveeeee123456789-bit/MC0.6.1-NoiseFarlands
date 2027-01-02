@@ -58,6 +58,14 @@ public:
 		return width * height;
 	}
 
+	bool getLayout(int n, ItemInstance* out) {
+		if (width > n || height > n) return false;
+		for (int y = 0; y < height; ++y)
+			for (int x = 0; x < width; ++x)
+				out[y * n + x] = recipeItems[y * width + x];
+		return true;
+	}
+
 	virtual std::vector<ItemInstance> getItems() {
 		std::vector<ItemInstance> out;
 		return out;
@@ -75,6 +83,7 @@ private:
                     else expected = recipeItems[xs + ys * width];
                 }
                 ItemInstance* item = craftSlots->getItem(x, y);
+                if (item && item->isNull()) item = NULL;
                 if (!item && expected.isNull())
                     continue;
                 if ((item == NULL) ^ expected.isNull())

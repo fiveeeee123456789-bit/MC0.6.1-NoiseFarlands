@@ -52,6 +52,8 @@ public:
 	}
 
 	virtual int getCraftingSize() = 0;
+	// 配方书摆放用：写入 n*n 网格（左上对齐），放不下返回 false
+	virtual bool getLayout(int n, ItemInstance* out) = 0;
 private:
 	static bool isAnyAuxValue(int id);
 protected:
