@@ -665,7 +665,29 @@ static void guiRect(Tesselator& t, float x0, float y0, float x1, float y1) {
 
 // 屏幕中心准心：像素对齐、深色描边（任何背景都看得清），外圈显示挖掘进度
 void Gui::renderProgressIndicator( const bool isTouchInterface, const int screenWidth, const int screenHeight, float a ) {
-	if (minecraft->screen || minecraft->options.getBooleanValue(OPTIONS_HIDEGUI)) return;
+	if (minecraft->screen) return;
+	{   // 灵异事件的画面效果（隐藏界面时也显示）
+		Level* level = minecraft->level;
+		const int w = (int)(minecraft->width * InvGuiScale), h = (int)(minecraft->height * InvGuiScale);
+		if (level->blackoutTicks > 0) {
+			fill(0, 0, w, h, 0xfa000000);
+			if (level->blackoutTicks < 26 && level->blackoutTicks > 6) {   // 黑暗里的一双白眼
+				fill(w / 2 - 22, h / 2 - 12, w / 2 - 8, h / 2 - 7, 0xffffffff);
+				fill(w / 2 + 8, h / 2 - 12, w / 2 + 22, h / 2 - 7, 0xffffffff);
+			}
+		}
+		if (level->glitchTicks > 0) {
+			for (int i = 0; i < 14; ++i) {
+				const int x = level->random.nextInt(w), y = level->random.nextInt(h);
+				fill(x, y, x + 10 + level->random.nextInt(90), y + 1 + level->random.nextInt(6),
+				     i % 3 == 0 ? 0xc0ff00ff : (i % 3 == 1 ? 0xc000ffff : 0xe0000000));
+			}
+			for (int i = 0; i < 5; ++i)
+				minecraft->font->drawShadow("#@?看后面01%&他!", (float)(level->random.nextInt(w) - 40),
+				                            (float)level->random.nextInt(h), 0xffff4040);
+		}
+	}
+	if (minecraft->options.getBooleanValue(OPTIONS_HIDEGUI)) return;
 
 	const float cx = (float)(minecraft->width / 2), cy = (float)(minecraft->height / 2);
 	float u = (float)(int)(minecraft->height / 360.0f + 0.5f);   // 一个“准心像素”

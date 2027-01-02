@@ -127,6 +127,9 @@ public:
     int boltTicks = 0;
     double boltX = 0, boltY = 0, boltZ = 0;
     int stormTicks = 0, scareTicks = 0;
+    // 灵异事件
+    int glitchTicks = 0, blackoutTicks = 0, himLeaveTicks = 0, himStepTicks = 0;
+    int himStareTicks = 0, himHotbarTicks = 0, himEventDelay = 20 * 45;
     int himSeen = 0, himAge = 0, himSightDelay = 600, himBuildDelay = 1200;
 
     // 重算天空亮度并让渲染器重建区块

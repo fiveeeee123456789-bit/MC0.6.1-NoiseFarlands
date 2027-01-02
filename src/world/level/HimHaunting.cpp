@@ -1,4 +1,5 @@
 #include "HimHaunting.h"
+#include "HimEvents.h"
 #include "Level.h"
 #include "tile/Tile.h"
 #include "tile/LeafTile.h"
@@ -195,6 +196,11 @@ void summonFromEgg(Level* level, double x, double y, double z) {
 
 void tick(Level* level) {
     if (level->boltTicks > 0) --level->boltTicks;
+    HimEvents::tick(level);
+    if (level->getLevelData()->himState == HAUNTING && --level->himEventDelay <= 0) {
+        HimEvents::random(level);
+        level->himEventDelay = 20 * (30 + level->random.nextInt(70));
+    }
     if (level->stormTicks > 0) {
         --level->stormTicks;
         // 雷雨中偶尔在远处落雷

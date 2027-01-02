@@ -1,5 +1,6 @@
 #include "CraftingGridScreen.h"
-#include "../ArmorScreen.h"
+#include "../ArmorSlots.h"
+#include "../../../renderer/Textures.h"
 #include "../../Font.h"
 #include "../../Gui.h"
 #include "../../../Minecraft.h"
@@ -18,7 +19,7 @@ CraftingGridScreen::CraftingGridScreen(int size)
 	_hotbar(9), _mainCount(27), _cols(9),
 	_px(0), _py(0), _pw(0), _ph(0), _gridX(0), _gridY(0), _resultX(0), _resultY(0), _mainX(0), _mainY(0), _hotY(0), _bookX(0),
 	_pressed(false), _long(false), _holdTicks(0), _sinceTap(100), _lastTap(-1), _pressX(0), _pressY(0),
-	bDone(1, "完成"), bBook(2, "配方书"), bPrev(3, "<"), bNext(4, ">"), bArmor(5, "盔甲")
+	bDone(1, "完成"), bBook(2, "配方书"), bPrev(3, "<"), bNext(4, ">")
 {
 	for (int i = 0; i < 9; ++i) _grid[i] = NULL;
 }
@@ -41,14 +42,15 @@ void CraftingGridScreen::init()
 	buttons.push_back(&bBook);
 	buttons.push_back(&bPrev);
 	buttons.push_back(&bNext);
-	if (_size == 2) buttons.push_back(&bArmor);
 	refreshBook();
 }
 
 void CraftingGridScreen::setupPositions()
 {
 	_pw = _cols * CELL + 14;
-	const int top = 14 + _size * CELL + 6;
+	// 背包界面带盔甲格：高度够就竖排一列（像原版），否则排成 2x2
+	_armorColumn = _size == 2 && height >= 14 + 4 * CELL + 6 + 4 * CELL + 11;
+	const int top = 14 + (_armorColumn ? 4 * CELL : _size * CELL) + 6;
 	_ph = top + 3 * CELL + 4 + CELL + 7;
 	const int bookW = BOOK_COLS * CELL + 10;
 	// 打开配方书时面板右移，给它腾位置
@@ -60,6 +62,7 @@ void CraftingGridScreen::setupPositions()
 	if (_bookX < 0) _bookX = 0;
 
 	_gridX = _px + _pw / 2 - (_size * CELL + 24 + CELL + 4) / 2;
+	if (_size == 2) _gridX += _armorColumn ? 10 : 20;
 	_gridY = _py + 14;
 	_resultX = _gridX + _size * CELL + 24;
 	_resultY = _gridY + (_size * CELL - CELL) / 2;
@@ -69,11 +72,10 @@ void CraftingGridScreen::setupPositions()
 
 	const int side = width - (_px + _pw) - 6;
 	const int bw = side > 56 ? 56 : side;
-	bDone.width = bBook.width = bArmor.width = bw;
-	bDone.height = bBook.height = bArmor.height = 20;
-	bDone.x = bBook.x = bArmor.x = _px + _pw + 3;
+	bDone.width = bBook.width = bw;
+	bDone.height = bBook.height = 20;
+	bDone.x = bBook.x = _px + _pw + 3;
 	bBook.y = _py;
-	bArmor.y = _py + 24;
 	bDone.y = _py + _ph - 20;
 
 	bPrev.width = bNext.width = 24;
@@ -85,6 +87,12 @@ void CraftingGridScreen::setupPositions()
 }
 
 // ---------------- 逻辑 ----------------
+void CraftingGridScreen::armorPos(int i, int& x, int& y) const
+{
+	x = _px + 7 + (_armorColumn ? 0 : (i / 2) * CELL);
+	y = _py + 14 + (_armorColumn ? i : i % 2) * CELL;
+}
+
 int CraftingGridScreen::inventorySlot(int cell) const
 {
 	// 背包三行在前（快捷栏之后的格子），快捷栏在最后一行
@@ -227,6 +235,12 @@ CraftingGridScreen::Hit CraftingGridScreen::hitTest(int x, int y)
 		const int left = _px + _pw / 2 - _hotbar * CELL / 2;
 		if (x >= left && x < left + _hotbar * CELL) { hit.area = INVENTORY; hit.index = _mainCount + (x - left) / CELL; }
 	}
+	if (_size == 2)
+		for (int i = 0; i < 4; ++i) {
+			int ax, ay;
+			armorPos(i, ax, ay);
+			if (x >= ax && x < ax + CELL && y >= ay && y < ay + CELL) { hit.area = ARMOR; hit.index = i; }
+		}
 	if (hit.area == NOWHERE && _bookOpen && x >= _bookX + 5 && x < _bookX + 5 + BOOK_COLS * CELL && y >= _py + 14) {
 		const int rows = (_ph - 40) / CELL;
 		const int row = (y - _py - 14) / CELL;
@@ -257,8 +271,19 @@ void CraftingGridScreen::activate(const Hit& hit, bool secondary, int x, int y)
 					if (!takeResult(true)) break;
 			} else if (!takeResult(false)) return;
 			break;
+		case ARMOR:
+			clickArmorSlot(minecraft->player, hit.index, _cursor);
+			break;
 		case INVENTORY: {
 			const int slot = inventorySlot(hit.index);
+			// 双击盔甲：直接穿上
+			if (doubleTap && _cursor && !inventory->getItem(slot) && ItemInstance::isArmorItem(_cursor)) {
+				const int part = ((const ArmorItem*)_cursor->getItem())->slot;
+				if (!minecraft->player->getArmor(part)) {
+					clickArmorSlot(minecraft->player, part, _cursor);
+					break;
+				}
+			}
 			if (doubleTap && _cursor && !inventory->getItem(slot)) {
 				inventory->clickSlot(slot, _cursor, false);
 				inventory->quickMove(slot);
@@ -329,7 +354,6 @@ void CraftingGridScreen::buttonClicked(Button* button)
 {
 	const int perPage = BOOK_COLS * ((_ph - 40) / CELL);
 	if (button->id == bDone.id) minecraft->setScreen(NULL);
-	else if (button->id == bArmor.id) minecraft->setScreen(new ArmorScreen());
 	else if (button->id == bBook.id) { _bookOpen = !_bookOpen; refreshBook(); setupPositions(); }
 	else if (button->id == bPrev.id) { if (_bookPage > 0) --_bookPage; }
 	else if (button->id == bNext.id) { if ((_bookPage + 1) * perPage < (int)_book.size()) ++_bookPage; }
@@ -375,7 +399,7 @@ void CraftingGridScreen::render(int xm, int ym, float a)
 	};
 	drawPanel(_px, _py, _pw, _ph);
 	glEnable2(GL_TEXTURE_2D);
-	f->draw(_size == 3 ? "工作台" : "合成", (float)(_px + 7), (float)(_py + 4), 0xff404040);
+	f->draw(_size == 3 ? "工作台" : "物品栏", (float)(_px + 7), (float)(_py + 4), 0xff404040);
 
 	for (int i = 0; i < _size * _size; ++i)
 		drawSlot(_gridX + (i % _size) * CELL, _gridY + (i / _size) * CELL, _grid[i]);
@@ -386,6 +410,20 @@ void CraftingGridScreen::render(int xm, int ym, float a)
 	ItemInstance result;
 	if (_match) result = _match->getResultItem();
 	drawSlot(_resultX, _resultY, _match ? &result : NULL);
+
+	if (_size == 2)
+		for (int i = 0; i < 4; ++i) {
+			int sx, sy;
+			armorPos(i, sx, sy);
+			const ItemInstance* worn = minecraft->player->getArmor(i);
+			drawSlot(sx, sy, worn);
+			if (!worn) {             // 空格画部位轮廓
+				glEnable2(GL_TEXTURE_2D);
+				minecraft->textures->loadAndBindTexture("gui/items.png");
+				glColor4f2(1, 1, 1, 1);
+				blit(sx + 1, sy + 1, 15 * 16, i * 16, 16, 16, 16, 16);
+			}
+		}
 
 	for (int i = 0; i < _mainCount; ++i)
 		drawSlot(_mainX + (i % _cols) * CELL, _mainY + (i / _cols) * CELL, inventory->getItem(inventorySlot(i)));

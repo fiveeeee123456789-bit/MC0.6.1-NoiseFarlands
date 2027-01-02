@@ -27,7 +27,7 @@ protected:
 	void mouseReleased(int x, int y, int buttonNum) override;
 private:
 	enum { CELL = 18, BOOK_COLS = 4 };
-	enum Area { NOWHERE, GRID, RESULT, INVENTORY, BOOK };
+	enum Area { NOWHERE, GRID, RESULT, INVENTORY, BOOK, ARMOR };
 	struct Hit { Area area; int index; };
 
 	Hit hitTest(int x, int y);
@@ -39,6 +39,8 @@ private:
 	void refreshBook();
 	bool craftable(Recipe* recipe);
 	void fillFromBook(Recipe* recipe);
+	void armorPos(int i, int& x, int& y) const;
+	bool _armorColumn;
 	int inventorySlot(int cell) const;      // 画面第几格 -> 物品栏格号
 	void drawSlot(int x, int y, const ItemInstance* item, bool faded = false);
 	void drawStack(const ItemInstance* item, int x, int y);
@@ -58,7 +60,7 @@ private:
 	int _holdTicks, _sinceTap, _lastTap;
 	int _pressX, _pressY;
 
-	Touch::TButton bDone, bBook, bPrev, bNext, bArmor;
+	Touch::TButton bDone, bBook, bPrev, bNext;
 };
 
 #endif

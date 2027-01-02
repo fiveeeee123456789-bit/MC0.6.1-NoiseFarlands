@@ -1,6 +1,8 @@
 #include "TouchIngameBlockSelectionScreen.h"
 #include "../crafting/WorkbenchScreen.h"
 #include "../ArmorScreen.h"
+#include "../ArmorSlots.h"
+#include "../../../renderer/Textures.h"
 #include "../../Font.h"
 #include "../../Gui.h"
 #include "../../../Minecraft.h"
@@ -216,6 +218,11 @@ void IngameBlockSelectionScreen::activate(int x, int y, bool secondary)
 	Inventory* inventory = minecraft->player->inventory;
 	const int slot = slotAt(x, y);
 
+	if (_creative && x >= _px - 20 && x < _px - 2 && y >= _py + 4 && y < _py + 4 + 4 * CELL) {
+		clickArmorSlot(minecraft->player, (y - _py - 4) / CELL, _cursor);
+		return;
+	}
+
 	if (inCatalog(x, y)) {          // 创造清单：无限取用
 		const ItemInstance* item = slot >= 0 ? inventory->getItem(slot) : NULL;
 		if (!_cursor) {
@@ -411,6 +418,19 @@ void IngameBlockSelectionScreen::render(int xm, int ym, float a)
 		}
 	}
 	glDisable(GL_SCISSOR_TEST);
+
+	if (_creative && _px >= 20)
+		for (int i = 0; i < 4; ++i) {
+			const int sx = _px - 20, sy = _py + 4 + i * CELL;
+			const ItemInstance* worn = minecraft->player->getArmor(i);
+			drawSlot(sx, sy, worn, false);
+			if (!worn) {
+				glEnable2(GL_TEXTURE_2D);
+				minecraft->textures->loadAndBindTexture("gui/items.png");
+				glColor4f2(1, 1, 1, 1);
+				blit(sx + 1, sy + 1, 15 * 16, i * 16, 16, 16, 16, 16);
+			}
+		}
 
 	// 滚动条
 	const int rows = ((int)_slots.size() + _cols - 1) / _cols;

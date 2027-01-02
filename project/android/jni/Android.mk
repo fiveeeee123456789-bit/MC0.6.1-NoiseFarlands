@@ -214,6 +214,7 @@ LOCAL_SRC_FILES := ../../../src/main.cpp \
 ../../../src/world/level/Explosion.cpp \
 ../../../src/world/level/Level.cpp \
 ../../../src/world/level/HimHaunting.cpp \
+../../../src/world/level/HimEvents.cpp \
 ../../../src/world/level/LightLayer.cpp \
 ../../../src/world/level/MobSpawner.cpp \
 ../../../src/world/level/Region.cpp \
